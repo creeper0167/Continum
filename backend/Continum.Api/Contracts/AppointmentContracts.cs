@@ -14,13 +14,6 @@ public class CreateAppointmentRequest
 
     public SessionType SessionType { get; set; }
 
-    [Required(ErrorMessage = "نام خود را وارد کنید.")]
-    [StringLength(100, MinimumLength = 2, ErrorMessage = "نام باید بین ۲ تا ۱۰۰ کاراکتر باشد.")]
-    public string ClientName { get; set; } = string.Empty;
-
-    [Required(ErrorMessage = "شماره موبایل را وارد کنید.")]
-    public string ClientPhone { get; set; } = string.Empty;
-
     [StringLength(500, ErrorMessage = "توضیحات حداکثر ۵۰۰ کاراکتر است.")]
     public string? Note { get; set; }
 }

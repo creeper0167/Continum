@@ -33,6 +33,8 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
   const [isActive, setIsActive] = useState(therapist?.isActive ?? true);
   const [displayOrder, setDisplayOrder] = useState(String(therapist?.displayOrder ?? 0));
   const [schedule, setSchedule] = useState<WorkingHours[]>(therapist?.schedule ?? []);
+  const [loginPhone, setLoginPhone] = useState(therapist?.loginPhone ?? "");
+  const [newPassword, setNewPassword] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -233,6 +235,50 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
           <Link href="/admin/therapists" className="block text-center text-sm text-muted hover:text-ink">
             انصراف
           </Link>
+        </section>
+
+        <section className={card}>
+          <div>
+            <h2 className="text-sm font-bold">دسترسی به پنل درمانگر</h2>
+            <p className="mt-1 text-xs leading-6 text-muted">
+              {therapist?.loginPhone
+                ? "ورود فعال است. برای قطع دسترسی، شماره را پاک کنید."
+                : "با تعیین شماره موبایل و رمز عبور، درمانگر می‌تواند وارد پنل خود شود."}
+            </p>
+          </div>
+          <label className="block space-y-1.5">
+            <span className="text-sm">شماره موبایل ورود</span>
+            <input
+              name="loginPhone"
+              value={loginPhone}
+              onChange={(e) => setLoginPhone(e.target.value)}
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+              dir="ltr"
+              className={`${inputClass} text-right`}
+            />
+            <FieldError messages={errors.loginPhone} />
+          </label>
+          {loginPhone.trim() && (
+            <label className="block space-y-1.5">
+              <span className="text-sm">
+                {therapist?.hasPassword ? "رمز عبور جدید (اختیاری)" : "رمز عبور"}
+              </span>
+              <input
+                name="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                placeholder={therapist?.hasPassword ? "برای تغییر رمز وارد کنید" : "حداقل ۸ کاراکتر"}
+                dir="ltr"
+                className={inputClass}
+              />
+              <FieldError messages={errors.newPassword} />
+            </label>
+          )}
         </section>
 
         <section className={card}>

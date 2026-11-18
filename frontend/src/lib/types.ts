@@ -76,7 +76,13 @@ export type TherapistCard = {
 
 export type TherapistDetail = TherapistCard & { bio: string; schedule: WorkingHours[] };
 
-export type AdminTherapist = TherapistDetail & { isActive: boolean; displayOrder: number; updatedAt: string };
+export type AdminTherapist = TherapistDetail & {
+  isActive: boolean;
+  displayOrder: number;
+  loginPhone: string | null;
+  hasPassword: boolean;
+  updatedAt: string;
+};
 
 export type AvailabilityDay = {
   date: string;
@@ -105,4 +111,121 @@ export type AdminAppointment = {
   note: string | null;
   status: AppointmentStatus;
   createdAt: string;
+};
+
+// ---------- Accounts and panels ----------
+
+export type UserRole = "client" | "therapist";
+
+export type AccountProfile = { role: UserRole; id: number; fullName: string; phone: string; memberSince: string };
+
+export type ClientAppointment = {
+  id: number;
+  therapistName: string;
+  therapistSlug: string;
+  therapistTitle: string;
+  therapistAccent: Accent;
+  therapistPhotoUrl: string | null;
+  startsAt: string;
+  durationMinutes: number;
+  sessionType: SessionType;
+  status: AppointmentStatus;
+  note: string | null;
+  canCancel: boolean;
+  canJoinVideo: boolean;
+};
+
+export type JournalEntry = {
+  id: number;
+  title: string | null;
+  content: string;
+  mood: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TherapistAppointment = {
+  id: number;
+  startsAt: string;
+  durationMinutes: number;
+  sessionType: SessionType;
+  status: AppointmentStatus;
+  clientId: number | null;
+  clientName: string;
+  clientPhone: string;
+  note: string | null;
+  canJoinVideo: boolean;
+  /** Clinic-local time the client first entered the video room. */
+  clientJoinedAt: string | null;
+};
+
+export type TherapistSelf = {
+  id: number;
+  fullName: string;
+  slug: string;
+  title: string;
+  accent: Accent;
+  photoUrl: string | null;
+  sessionMinutes: number;
+  isActive: boolean;
+};
+
+export type TherapistDashboard = {
+  profile: TherapistSelf;
+  todayCount: number;
+  pendingCount: number;
+  weekCount: number;
+  clientCount: number;
+  today: TherapistAppointment[];
+  pending: TherapistAppointment[];
+  upcoming: TherapistAppointment[];
+};
+
+export type TherapistClient = {
+  id: number;
+  fullName: string;
+  phone: string;
+  sessionCount: number;
+  lastSessionAt: string | null;
+  nextSessionAt: string | null;
+  memberSince: string;
+};
+
+export type TherapistNote = { id: number; content: string; createdAt: string };
+
+export type TherapistClientDetail = {
+  client: TherapistClient;
+  appointments: TherapistAppointment[];
+  notes: TherapistNote[];
+};
+
+// ---------- Video sessions ----------
+
+export type VideoSessionInfo = {
+  appointmentId: number;
+  role: UserRole;
+  therapistName: string;
+  therapistAccent: Accent;
+  therapistPhotoUrl: string | null;
+  clientName: string;
+  startsAt: string;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  sessionType: SessionType;
+  /** Seconds until the room opens; 0 or less when open. */
+  opensInSeconds: number;
+  closesInSeconds: number;
+  endsInSeconds: number;
+  /** Why the session can't be joined at all. */
+  blocked: string | null;
+};
+
+export type VideoJoin = {
+  serverUrl: string;
+  token: string;
+  roomName: string;
+  identity: string;
+  displayName: string;
+  otherName: string;
+  closesInSeconds: number;
 };

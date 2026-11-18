@@ -52,6 +52,123 @@ public static class DbSeeder
             await db.SaveChangesAsync();
             logger.LogInformation("Seeded sample therapists.");
         }
+
+        var demo = scope.ServiceProvider.GetRequiredService<IOptions<DemoAccountsOptions>>().Value;
+        if (seedSamplePosts && !string.IsNullOrWhiteSpace(demo.Password))
+        {
+            await SeedDemoAccountsAsync(scope.ServiceProvider, db, demo, logger);
+        }
+    }
+
+    /// <summary>
+    /// Development only: gives the first therapist a panel login and creates a sample client
+    /// with past and upcoming sessions, journal entries and a therapist note.
+    /// </summary>
+    private static async Task SeedDemoAccountsAsync(IServiceProvider services, AppDbContext db, DemoAccountsOptions demo, ILogger logger)
+    {
+        var therapistPhone = BookingService.NormalizeMobile(demo.TherapistPhone);
+        var clientPhone = BookingService.NormalizeMobile(demo.ClientPhone);
+        if (therapistPhone is null || clientPhone is null) return;
+
+        var therapist = await db.Therapists.SingleOrDefaultAsync(t => t.LoginPhone == therapistPhone);
+        if (therapist is null && !await db.Therapists.AnyAsync(t => t.LoginPhone != null))
+        {
+            therapist = await db.Therapists.OrderBy(t => t.DisplayOrder).ThenBy(t => t.Id).FirstOrDefaultAsync();
+            if (therapist is null) return;
+            therapist.LoginPhone = therapistPhone;
+            therapist.PasswordHash = services.GetRequiredService<IPasswordHasher<Therapist>>().HashPassword(therapist, demo.Password);
+            await db.SaveChangesAsync();
+            logger.LogInformation("Demo therapist login {Phone} → {Name}.", therapistPhone, therapist.FullName);
+        }
+
+        if (therapist is null || await db.Clients.AnyAsync(c => c.Phone == clientPhone)) return;
+
+        var now = DateTime.UtcNow;
+        var client = new Client { FullName = demo.ClientName, Phone = clientPhone, CreatedAt = now.AddDays(-30) };
+        client.PasswordHash = services.GetRequiredService<IPasswordHasher<Client>>().HashPassword(client, demo.Password);
+        db.Clients.Add(client);
+        await db.SaveChangesAsync();
+
+        // Sessions on the therapist's working days: two held, one confirmed and one awaiting confirmation.
+        var today = DateOnly.FromDateTime(services.GetRequiredService<BookingService>().LocalNow);
+        foreach (var (offset, status) in new[]
+                 {
+                     (-14, AppointmentStatus.Confirmed), (-7, AppointmentStatus.Confirmed),
+                     (2, AppointmentStatus.Confirmed), (9, AppointmentStatus.Pending),
+                 })
+        {
+            var startsAt = WorkingSlotNear(therapist, today.AddDays(offset));
+            if (startsAt is null || await db.Appointments.AnyAsync(a =>
+                    a.TherapistId == therapist.Id && a.StartsAt == startsAt && a.Status != AppointmentStatus.Cancelled))
+                continue;
+
+            db.Appointments.Add(new Appointment
+            {
+                TherapistId = therapist.Id,
+                ClientId = client.Id,
+                StartsAt = startsAt.Value,
+                DurationMinutes = therapist.SessionMinutes,
+                SessionType = therapist.OffersOnline ? SessionType.Online : SessionType.InPerson,
+                ClientName = client.FullName,
+                ClientPhone = client.Phone,
+                Status = status,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+        }
+
+        db.JournalEntries.AddRange(
+            new JournalEntry
+            {
+                ClientId = client.Id, Title = "بعد از جلسه اول", Mood = 3,
+                Content = """
+                    امروز اولین جلسه را داشتم. کمی مضطرب بودم ولی صحبت کردن درباره نگرانی‌های کاری حالم را بهتر کرد.
+
+                    قرار شد این هفته هر شب سه چیز خوب روزم را بنویسم.
+                    """,
+                CreatedAt = now.AddDays(-13), UpdatedAt = now.AddDays(-13),
+            },
+            new JournalEntry
+            {
+                ClientId = client.Id, Title = "سه چیز خوب", Mood = 4,
+                Content = """
+                    ۱. صبح پیاده‌روی کردم.
+                    ۲. با دوستم تلفنی حرف زدم.
+                    ۳. کار عقب‌افتاده را تمام کردم.
+                    """,
+                CreatedAt = now.AddDays(-10), UpdatedAt = now.AddDays(-10),
+            },
+            new JournalEntry
+            {
+                ClientId = client.Id, Mood = 2,
+                Content = "خواب خوبی نداشتم و صبح بی‌حوصله بودم. تمرین تنفس را دو بار انجام دادم و کمی کمک کرد.",
+                CreatedAt = now.AddDays(-3), UpdatedAt = now.AddDays(-3),
+            });
+
+        db.TherapistNotes.Add(new TherapistNote
+        {
+            TherapistId = therapist.Id,
+            ClientId = client.Id,
+            Content = "اضطراب مرتبط با کار؛ تمرین ثبت سه رویداد مثبت روزانه داده شد. پیگیری کیفیت خواب در جلسه بعد.",
+            CreatedAt = now.AddDays(-7),
+        });
+
+        await db.SaveChangesAsync();
+        logger.LogInformation("Seeded demo client {Phone} with sessions and journal entries.", clientPhone);
+    }
+
+    /// <summary>The second slot of the therapist's first working day on or after the date (within a week).</summary>
+    private static DateTime? WorkingSlotNear(Therapist therapist, DateOnly date)
+    {
+        for (var i = 0; i < 7; i++)
+        {
+            var day = date.AddDays(i);
+            var hours = therapist.Schedule.Where(h => h.Day == day.DayOfWeek).OrderBy(h => h.Start).FirstOrDefault();
+            if (hours is null) continue;
+            var start = day.ToDateTime(hours.Start).AddMinutes(therapist.SessionMinutes);
+            if (start.AddMinutes(therapist.SessionMinutes) <= day.ToDateTime(hours.End)) return start;
+        }
+        return null;
     }
 
     /// <summary>Fictional therapists for local development.</summary>

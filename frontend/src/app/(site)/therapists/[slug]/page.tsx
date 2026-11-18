@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Markdown } from "@/components/blog/Markdown";
 import { BookingWidget } from "@/components/therapists/BookingWidget";
+import { getUserSession } from "@/lib/user-session";
 import { TherapistAvatar } from "@/components/therapists/TherapistAvatar";
 import { accentOf } from "@/lib/accents";
 import { dayNames, faNumber, formatToman, persianWeek, sessionTypeLabels } from "@/lib/format";
@@ -129,11 +130,11 @@ async function Profile({ params }: { params: Props["params"] }) {
 
 /** Availability is read live on every request. */
 async function Booking({ therapist }: { therapist: TherapistDetail }) {
-  const days = await getAvailability(therapist.slug);
+  const [days, session] = await Promise.all([getAvailability(therapist.slug), getUserSession()]);
   if (!days) {
     return <p className="text-sm text-red-700">دریافت زمان‌های خالی ممکن نشد. لطفاً صفحه را دوباره بارگذاری کنید.</p>;
   }
-  return <BookingWidget therapist={therapist} days={days} />;
+  return <BookingWidget therapist={therapist} days={days} viewer={session} />;
 }
 
 function WeeklySchedule({ therapist }: { therapist: TherapistDetail }) {

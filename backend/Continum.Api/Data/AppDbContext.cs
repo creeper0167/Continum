@@ -13,6 +13,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
+    public DbSet<Client> Clients => Set<Client>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    public DbSet<TherapistNote> TherapistNotes => Set<TherapistNote>();
+
+    public DbSet<SessionAttendance> SessionAttendances => Set<SessionAttendance>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Post>(post =>
@@ -37,6 +45,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             therapist.HasIndex(t => t.Slug).IsUnique();
             therapist.HasIndex(t => new { t.IsActive, t.DisplayOrder });
             therapist.OwnsMany(t => t.Schedule, schedule => schedule.ToJson());
+            therapist.Property(t => t.LoginPhone).HasMaxLength(20);
+            therapist.HasIndex(t => t.LoginPhone).IsUnique().HasFilter("\"LoginPhone\" IS NOT NULL");
         });
 
         modelBuilder.Entity<Appointment>(appointment =>
@@ -54,6 +64,53 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .IsUnique()
                 .HasFilter($"\"Status\" <> {(int)AppointmentStatus.Cancelled}");
             appointment.HasIndex(a => new { a.Status, a.StartsAt });
+            appointment.HasOne(a => a.Client)
+                .WithMany()
+                .HasForeignKey(a => a.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+            appointment.HasIndex(a => new { a.ClientId, a.StartsAt });
+        });
+
+        modelBuilder.Entity<Client>(client =>
+        {
+            client.Property(c => c.FullName).HasMaxLength(100);
+            client.Property(c => c.Phone).HasMaxLength(20);
+            client.HasIndex(c => c.Phone).IsUnique();
+        });
+
+        modelBuilder.Entity<JournalEntry>(entry =>
+        {
+            entry.Property(e => e.Title).HasMaxLength(150);
+            entry.Property(e => e.Content).HasMaxLength(20_000);
+            entry.HasOne(e => e.Client)
+                .WithMany()
+                .HasForeignKey(e => e.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entry.HasIndex(e => new { e.ClientId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<TherapistNote>(note =>
+        {
+            note.Property(n => n.Content).HasMaxLength(4_000);
+            note.HasOne<Therapist>()
+                .WithMany()
+                .HasForeignKey(n => n.TherapistId)
+                .OnDelete(DeleteBehavior.Cascade);
+            note.HasOne(n => n.Client)
+                .WithMany()
+                .HasForeignKey(n => n.ClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+            note.HasIndex(n => new { n.TherapistId, n.ClientId, n.CreatedAt });
+        });
+
+        modelBuilder.Entity<SessionAttendance>(attendance =>
+        {
+            attendance.Property(a => a.Role).HasMaxLength(20);
+            attendance.HasOne<Appointment>()
+                .WithMany()
+                .HasForeignKey(a => a.AppointmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            attendance.HasIndex(a => new { a.AppointmentId, a.Role, a.JoinedAt });
         });
 
         modelBuilder.Entity<AdminUser>(user =>

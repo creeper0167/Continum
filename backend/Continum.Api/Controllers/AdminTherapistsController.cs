@@ -3,6 +3,7 @@ using Continum.Api.Data;
 using Continum.Api.Models;
 using Continum.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ namespace Continum.Api.Controllers;
 [ApiController]
 [Route("api/admin/therapists")]
 [Authorize(Roles = "Admin")]
-public class AdminTherapistsController(AppDbContext db, TimeProvider clock) : ControllerBase
+public class AdminTherapistsController(AppDbContext db, TimeProvider clock, IPasswordHasher<Therapist> hasher) : ControllerBase
 {
     public static readonly string[] Accents = ["teal", "sky", "violet", "rose", "amber", "lime"];
 
@@ -80,6 +81,18 @@ public class AdminTherapistsController(AppDbContext db, TimeProvider clock) : Co
         if (!request.OffersOnline && !request.OffersInPerson)
             return FieldError(nameof(request.OffersOnline), "حداقل یک نوع جلسه (آنلاین یا حضوری) را انتخاب کنید.");
 
+        string? loginPhone = null;
+        if (!string.IsNullOrWhiteSpace(request.LoginPhone))
+        {
+            loginPhone = BookingService.NormalizeMobile(request.LoginPhone);
+            if (loginPhone is null)
+                return FieldError(nameof(request.LoginPhone), "شماره موبایل ورود معتبر نیست (مثال: ۰۹۱۲۳۴۵۶۷۸۹).");
+            if (await db.Therapists.AnyAsync(t => t.LoginPhone == loginPhone && t.Id != therapist.Id, ct))
+                return FieldError(nameof(request.LoginPhone), "این شماره برای درمانگر دیگری ثبت شده است.");
+            if (therapist.PasswordHash is null && string.IsNullOrEmpty(request.NewPassword))
+                return FieldError(nameof(request.NewPassword), "برای فعال کردن ورود، یک رمز عبور تعیین کنید.");
+        }
+
         var schedule = new List<WorkingHours>();
         foreach (var item in request.Schedule ?? [])
         {
@@ -104,6 +117,11 @@ public class AdminTherapistsController(AppDbContext db, TimeProvider clock) : Co
         therapist.IsActive = request.IsActive;
         therapist.DisplayOrder = request.DisplayOrder;
         therapist.Schedule = schedule;
+        therapist.LoginPhone = loginPhone;
+        if (loginPhone is null)
+            therapist.PasswordHash = null;
+        else if (!string.IsNullOrEmpty(request.NewPassword))
+            therapist.PasswordHash = hasher.HashPassword(therapist, request.NewPassword);
         therapist.UpdatedAt = now;
         return null;
     }

@@ -2,15 +2,19 @@ using Continum.Api.Contracts;
 using Continum.Api.Data;
 using Continum.Api.Models;
 using Continum.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Continum.Api.Controllers;
 
-/// <summary>Public booking endpoint. New appointments start as Pending until an admin confirms them.</summary>
+/// <summary>
+/// Booking endpoint for signed-in clients. New appointments start as Pending until the therapist or an admin confirms them.
+/// </summary>
 [ApiController]
 [Route("api/appointments")]
+[Authorize(Roles = Roles.Client)]
 public class AppointmentsController(AppDbContext db, BookingService booking, TimeProvider clock) : ControllerBase
 {
     [HttpPost]
@@ -21,9 +25,9 @@ public class AppointmentsController(AppDbContext db, BookingService booking, Tim
         if (therapist is null)
             return Problem(statusCode: StatusCodes.Status404NotFound, title: "درمانگر پیدا نشد.");
 
-        var phone = BookingService.NormalizeMobile(request.ClientPhone);
-        if (phone is null)
-            return FieldError(nameof(request.ClientPhone), "شماره موبایل معتبر نیست (مثال: ۰۹۱۲۳۴۵۶۷۸۹).");
+        var client = await db.FindCurrentClientAsync(User, ct);
+        if (client is null)
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "برای رزرو نوبت وارد حساب خود شوید.");
 
         if (!BookingService.TryParseLocal(request.StartsAt, out var startsAt))
             return FieldError(nameof(request.StartsAt), "زمان انتخاب‌شده معتبر نیست.");
@@ -36,15 +40,21 @@ public class AppointmentsController(AppDbContext db, BookingService booking, Tim
         if (slotError is not null)
             return Problem(statusCode: StatusCodes.Status409Conflict, title: slotError);
 
+        var overlapping = await db.Appointments.AnyAsync(
+            a => a.ClientId == client.Id && a.StartsAt == startsAt && a.Status != AppointmentStatus.Cancelled, ct);
+        if (overlapping)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "شما در همین زمان نوبت دیگری دارید.");
+
         var now = clock.GetUtcNow().UtcDateTime;
         var appointment = new Appointment
         {
             TherapistId = therapist.Id,
+            ClientId = client.Id,
             StartsAt = startsAt,
             DurationMinutes = therapist.SessionMinutes,
             SessionType = request.SessionType,
-            ClientName = request.ClientName.Trim(),
-            ClientPhone = phone,
+            ClientName = client.FullName,
+            ClientPhone = client.Phone,
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             CreatedAt = now,
             UpdatedAt = now,

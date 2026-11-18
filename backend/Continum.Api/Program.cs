@@ -17,6 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<AdminSeedOptions>(builder.Configuration.GetSection(AdminSeedOptions.SectionName));
 builder.Services.Configure<BookingOptions>(builder.Configuration.GetSection(BookingOptions.SectionName));
+builder.Services.Configure<DemoAccountsOptions>(builder.Configuration.GetSection(DemoAccountsOptions.SectionName));
+builder.Services.Configure<VideoOptions>(builder.Configuration.GetSection(VideoOptions.SectionName));
 
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 if (Encoding.UTF8.GetByteCount(jwt.Key) < 32)
@@ -32,7 +34,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<IPasswordHasher<AdminUser>, PasswordHasher<AdminUser>>();
+builder.Services.AddSingleton<IPasswordHasher<Therapist>, PasswordHasher<Therapist>>();
+builder.Services.AddSingleton<IPasswordHasher<Client>, PasswordHasher<Client>>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<LiveKitTokens>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

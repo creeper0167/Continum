@@ -69,12 +69,15 @@ public record AdminTherapistDto(
     bool IsActive,
     int DisplayOrder,
     IReadOnlyList<WorkingHoursDto> Schedule,
+    string? LoginPhone,
+    bool HasPassword,
     DateTime UpdatedAt)
 {
     public static AdminTherapistDto From(Therapist t) => new(
         t.Id, t.FullName, t.Slug, t.Title, t.ShortBio, t.Bio, t.PhotoUrl, t.Specialties, t.YearsOfExperience,
         t.SessionMinutes, t.SessionFee, t.OffersOnline, t.OffersInPerson, t.Accent, t.IsActive, t.DisplayOrder,
-        t.Schedule.OrderBy(h => h.Day).ThenBy(h => h.Start).Select(WorkingHoursDto.From).ToList(), t.UpdatedAt);
+        t.Schedule.OrderBy(h => h.Day).ThenBy(h => h.Start).Select(WorkingHoursDto.From).ToList(),
+        t.LoginPhone, t.PasswordHash is not null, t.UpdatedAt);
 }
 
 public class SaveTherapistRequest
@@ -120,6 +123,13 @@ public class SaveTherapistRequest
     public int DisplayOrder { get; set; }
 
     public List<WorkingHoursDto>? Schedule { get; set; }
+
+    /// <summary>Mobile number for the therapist panel. Empty removes panel access.</summary>
+    public string? LoginPhone { get; set; }
+
+    /// <summary>Sets a new panel password; leave empty to keep the current one.</summary>
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "رمز عبور باید حداقل ۸ کاراکتر باشد.")]
+    public string? NewPassword { get; set; }
 }
 
 public record AvailabilityDayDto(string Date, DayOfWeek DayOfWeek, IReadOnlyList<SlotDto> Slots);

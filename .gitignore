@@ -6,7 +6,7 @@ backend/**/*.db-shm
 backend/**/*.db-wal
 backend/**/wwwroot/uploads/*
 !backend/**/wwwroot/uploads/.gitkeep
-backend/api.log
+backend/*.log
 *.user
 .vs/
 
@@ -18,3 +18,6 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local dev tools (LiveKit server binary)
+tools/

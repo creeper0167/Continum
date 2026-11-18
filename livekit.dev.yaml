@@ -1,0 +1,20 @@
+# LiveKit media server for local development only.
+# Run from the repo root:  tools/livekit/livekit-server.exe --config livekit.dev.yaml
+# The key and secret must match "Video" in backend/Continum.Api/appsettings.Development.json.
+port: 7880
+bind_addresses:
+  - 127.0.0.1
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: false
+  node_ip: 127.0.0.1
+keys:
+  devkey: dev-only-livekit-secret-change-me-0123456789
+webhook:
+  api_key: devkey
+  urls:
+    - http://localhost:5080/api/livekit/webhook
+logging:
+  level: info

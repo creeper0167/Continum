@@ -6,17 +6,19 @@ import { useActionState, useEffect, useState } from "react";
 import { bookAppointment, type BookingState } from "@/app/(site)/therapists/actions";
 import { accentOf } from "@/lib/accents";
 import { faNumber, formatDay, formatSlot, sessionTypeLabels } from "@/lib/format";
-import type { AvailabilityDay, SessionType, TherapistDetail } from "@/lib/types";
+import type { AvailabilityDay, SessionType, TherapistDetail, UserRole } from "@/lib/types";
 
 type Props = {
   therapist: Pick<TherapistDetail, "slug" | "fullName" | "offersOnline" | "offersInPerson" | "sessionMinutes" | "accent">;
   days: AvailabilityDay[];
+  /** The signed-in visitor, if any. Only clients can book. */
+  viewer: { role: UserRole; name: string; phone: string } | null;
 };
 
 const field =
   "w-full rounded-xl border border-line bg-white px-4 py-2.5 outline-none transition placeholder:text-muted/60 focus:border-brand-400 focus:ring-4 focus:ring-brand-100";
 
-export function BookingWidget({ therapist, days }: Props) {
+export function BookingWidget({ therapist, days, viewer }: Props) {
   const router = useRouter();
   const accent = accentOf(therapist.accent);
   const [state, action, pending] = useActionState<BookingState, FormData>(bookAppointment, {});
@@ -25,8 +27,6 @@ export function BookingWidget({ therapist, days }: Props) {
   const [date, setDate] = useState(firstOpenDay);
   const [time, setTime] = useState<string | null>(null);
   const [sessionType, setSessionType] = useState<SessionType>(therapist.offersOnline ? "online" : "inPerson");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 
   // When the chosen slot was taken meanwhile, reload availability from the server.
@@ -38,7 +38,6 @@ export function BookingWidget({ therapist, days }: Props) {
   // A slot that became unavailable after a refresh counts as not selected.
   const selectedTime = time && day?.slots.some((s) => s.time === time && s.available) ? time : null;
   const startsAt = date && selectedTime ? `${date}T${selectedTime}` : "";
-  const errors = state.fieldErrors ?? {};
 
   if (state.booked) {
     return (
@@ -54,10 +53,14 @@ export function BookingWidget({ therapist, days }: Props) {
           <p className="text-muted">کد پیگیری: {faNumber(state.booked.id)}</p>
         </div>
         <p className="text-sm leading-7 text-muted">
-          پس از تأیید نوبت، برای هماهنگی نهایی با شماره {faNumber(phone)} تماس گرفته می‌شود.
+          وضعیت نوبت را در پنل خود ببینید. پس از تأیید درمانگر، برای هماهنگی نهایی با شماره {faNumber(viewer?.phone ?? "")} تماس
+          گرفته می‌شود.
         </p>
-        <Link href="/" className="inline-block text-sm font-bold text-brand-700">
-          بازگشت به صفحه اصلی
+        <Link
+          href="/panel/client/calendar"
+          className={`inline-block rounded-2xl px-5 py-2.5 text-sm font-bold text-white ${accent.button}`}
+        >
+          مشاهده در تقویم من
         </Link>
       </div>
     );
@@ -132,7 +135,7 @@ export function BookingWidget({ therapist, days }: Props) {
 
       {/* Step 3: details */}
       <fieldset className="space-y-3">
-        <legend className="mb-3 text-sm font-bold">۳. اطلاعات شما</legend>
+        <legend className="mb-3 text-sm font-bold">۳. جزئیات جلسه</legend>
 
         {therapist.offersOnline && therapist.offersInPerson && (
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-1">
@@ -151,37 +154,6 @@ export function BookingWidget({ therapist, days }: Props) {
             ))}
           </div>
         )}
-
-        <label className="block space-y-1.5">
-          <span className="text-sm">نام و نام خانوادگی</span>
-          <input
-            name="clientName"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            minLength={2}
-            maxLength={100}
-            autoComplete="name"
-            className={field}
-          />
-          {errors.clientName && <span className="text-sm text-red-600">{errors.clientName.join(" ")}</span>}
-        </label>
-
-        <label className="block space-y-1.5">
-          <span className="text-sm">شماره موبایل</span>
-          <input
-            name="clientPhone"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-            dir="ltr"
-            className={`${field} text-right`}
-          />
-          {errors.clientPhone && <span className="text-sm text-red-600">{errors.clientPhone.join(" ")}</span>}
-        </label>
 
         <label className="block space-y-1.5">
           <span className="text-sm">
@@ -211,13 +183,42 @@ export function BookingWidget({ therapist, days }: Props) {
             زمان انتخابی: <span className="font-bold">{formatSlot(startsAt)}</span>
           </p>
         )}
-        <button
-          type="submit"
-          disabled={pending || !startsAt}
-          className={`w-full rounded-2xl py-3.5 font-bold text-white shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50 ${accent.button}`}
-        >
-          {pending ? "در حال ثبت…" : startsAt ? "ثبت درخواست نوبت" : "ابتدا روز و ساعت را انتخاب کنید"}
-        </button>
+        {viewer?.role === "client" ? (
+          <>
+            <p className="text-center text-xs text-muted">
+              رزرو به نام <span className="font-bold text-ink">{viewer.name}</span> · {faNumber(viewer.phone)}
+            </p>
+            <button
+              type="submit"
+              disabled={pending || !startsAt}
+              className={`w-full rounded-2xl py-3.5 font-bold text-white shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50 ${accent.button}`}
+            >
+              {pending ? "در حال ثبت…" : startsAt ? "ثبت درخواست نوبت" : "ابتدا روز و ساعت را انتخاب کنید"}
+            </button>
+          </>
+        ) : viewer?.role === "therapist" ? (
+          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-sm leading-7 text-amber-800">
+            شما با حساب درمانگر وارد شده‌اید. برای رزرو نوبت، با حساب مراجع وارد شوید.
+          </p>
+        ) : (
+          <div className="space-y-2 rounded-2xl bg-surface p-4 text-center">
+            <p className="text-sm leading-7">برای ثبت نوبت وارد حساب کاربری خود شوید.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={`/login?next=${encodeURIComponent(`/therapists/${therapist.slug}#booking`)}`}
+                className={`rounded-xl py-2.5 text-sm font-bold text-white ${accent.button}`}
+              >
+                ورود
+              </Link>
+              <Link
+                href={`/register?next=${encodeURIComponent(`/therapists/${therapist.slug}#booking`)}`}
+                className="rounded-xl bg-white py-2.5 text-sm font-bold ring-1 ring-line hover:ring-brand-300"
+              >
+                ثبت‌نام
+              </Link>
+            </div>
+          </div>
+        )}
         <p className="text-center text-xs leading-6 text-muted">
           نوبت پس از تأیید نهایی می‌شود. اطلاعات شما فقط برای هماهنگی جلسه استفاده می‌شود.
         </p>

@@ -31,6 +31,10 @@ public partial class BookingService(AppDbContext db, TimeProvider clock, IOption
 
     public int MaxDaysAhead => _options.MaxDaysAhead;
 
+    /// <summary>Converts a UTC timestamp to clinic-local time.</summary>
+    public DateTime ToLocal(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _zone);
+
     public async Task<IReadOnlyList<AvailabilityDayDto>> GetAvailabilityAsync(
         Therapist therapist, DateOnly from, int days, CancellationToken ct)
     {
@@ -98,6 +102,25 @@ public partial class BookingService(AppDbContext db, TimeProvider clock, IOption
     public static bool TryParseLocal(string value, out DateTime result) =>
         DateTime.TryParseExact(value, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"], CultureInfo.InvariantCulture,
             DateTimeStyles.None, out result);
+
+    /// <summary>
+    /// Parses a calendar range of local dates ("yyyy-MM-dd", both inclusive) into [start, end) bounds.
+    /// The range may span at most <paramref name="maxDays"/> days.
+    /// </summary>
+    public static bool TryParseRange(string? from, string? to, out DateTime start, out DateTime end, int maxDays = 62)
+    {
+        start = end = default;
+        if (!DateOnly.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first) ||
+            !DateOnly.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var last) ||
+            last < first || last.DayNumber - first.DayNumber >= maxDays)
+        {
+            return false;
+        }
+
+        start = first.ToDateTime(TimeOnly.MinValue);
+        end = last.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return true;
+    }
 
     /// <summary>Normalizes Persian digits, spaces and +98 prefixes to 09xxxxxxxxx; returns null if invalid.</summary>
     public static string? NormalizeMobile(string input)

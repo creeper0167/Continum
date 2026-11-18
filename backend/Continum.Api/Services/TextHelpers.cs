@@ -57,6 +57,10 @@ public static partial class TextHelpers
     }
 
     /// <summary>Estimates reading time for Persian text (~200 words per minute).</summary>
+    /// <summary>Latin digits → Persian digits, for numbers inside Persian messages.</summary>
+    public static string ToPersianDigits(string input) =>
+        string.Concat(input.Select(c => c is >= '0' and <= '9' ? (char)('۰' + (c - '0')) : c));
+
     public static int EstimateReadingMinutes(string content)
     {
         if (string.IsNullOrWhiteSpace(content))

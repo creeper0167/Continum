@@ -21,6 +21,11 @@ public class Appointment
 
     public Therapist? Therapist { get; set; }
 
+    /// <summary>The signed-in client who booked. Null for bookings made before accounts existed.</summary>
+    public int? ClientId { get; set; }
+
+    public Client? Client { get; set; }
+
     /// <summary>Start time in the clinic's local time zone (Booking:TimeZone).</summary>
     public DateTime StartsAt { get; set; }
 
@@ -28,6 +33,7 @@ public class Appointment
 
     public SessionType SessionType { get; set; }
 
+    /// <summary>Client's name at booking time.</summary>
     public required string ClientName { get; set; }
 
     /// <summary>Iranian mobile number, normalized to 09xxxxxxxxx.</summary>

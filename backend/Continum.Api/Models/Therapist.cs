@@ -43,6 +43,11 @@ public class Therapist
     /// <summary>Weekly working hours in the clinic's local time.</summary>
     public List<WorkingHours> Schedule { get; set; } = [];
 
+    /// <summary>Mobile number the therapist signs in with; null means no panel access.</summary>
+    public string? LoginPhone { get; set; }
+
+    public string? PasswordHash { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

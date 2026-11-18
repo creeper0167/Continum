@@ -46,7 +46,7 @@ public class AuthController(
     }
 
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Roles = Roles.Admin)]
     public ActionResult<CurrentUserDto> Me() =>
         new CurrentUserDto(
             User.FindFirst("unique_name")?.Value ?? string.Empty,

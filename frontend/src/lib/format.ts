@@ -62,3 +62,25 @@ export const dayNames: Record<string, string> = {
 export const persianWeek = ["saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday"] as const;
 
 export const sessionTypeLabels = { online: "آنلاین", inPerson: "حضوری" } as const;
+
+export const appointmentStatusLabels = {
+  pending: { label: "در انتظار تأیید", className: "bg-amber-50 text-amber-700 ring-amber-200" },
+  confirmed: { label: "تأییدشده", className: "bg-brand-50 text-brand-700 ring-brand-200" },
+  cancelled: { label: "لغوشده", className: "bg-slate-100 text-slate-500 ring-slate-200" },
+} as const;
+
+/** Mood scale used in the journal, 1 (very low) to 5 (very good). */
+export const moods = [
+  { value: 1, emoji: "😞", label: "خیلی بد" },
+  { value: 2, emoji: "😕", label: "بد" },
+  { value: 3, emoji: "😐", label: "معمولی" },
+  { value: 4, emoji: "🙂", label: "خوب" },
+  { value: 5, emoji: "😄", label: "عالی" },
+] as const;
+
+export const moodOf = (value: number | null | undefined) => moods.find((m) => m.value === value);
+
+/** "09121234567" → «۰۹۱۲ ۱۲۳ ۴۵۶۷». */
+export function formatPhone(phone: string): string {
+  return faNumber(phone.length === 11 ? `${phone.slice(0, 4)} ${phone.slice(4, 7)} ${phone.slice(7)}` : phone);
+}

@@ -54,6 +54,9 @@ namespace Continum.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ClientName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -91,6 +94,8 @@ namespace Continum.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClientId", "StartsAt");
+
                     b.HasIndex("Status", "StartsAt");
 
                     b.HasIndex("TherapistId", "StartsAt")
@@ -98,6 +103,74 @@ namespace Continum.Api.Data.Migrations
                         .HasFilter("\"Status\" <> 2");
 
                     b.ToTable("Appointments");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.Client", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Phone")
+                        .IsUnique();
+
+                    b.ToTable("Clients");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.JournalEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Mood")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "CreatedAt");
+
+                    b.ToTable("JournalEntries");
                 });
 
             modelBuilder.Entity("Continum.Api.Models.Post", b =>
@@ -163,6 +236,33 @@ namespace Continum.Api.Data.Migrations
                     b.ToTable("Posts");
                 });
 
+            modelBuilder.Entity("Continum.Api.Models.SessionAttendance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId", "Role", "JoinedAt");
+
+                    b.ToTable("SessionAttendances");
+                });
+
             modelBuilder.Entity("Continum.Api.Models.Therapist", b =>
                 {
                     b.Property<int>("Id")
@@ -192,11 +292,18 @@ namespace Continum.Api.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("LoginPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("OffersInPerson")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("OffersOnline")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(500)
@@ -235,6 +342,10 @@ namespace Continum.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LoginPhone")
+                        .IsUnique()
+                        .HasFilter("\"LoginPhone\" IS NOT NULL");
+
                     b.HasIndex("Slug")
                         .IsUnique();
 
@@ -243,15 +354,71 @@ namespace Continum.Api.Data.Migrations
                     b.ToTable("Therapists");
                 });
 
+            modelBuilder.Entity("Continum.Api.Models.TherapistNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("TherapistId", "ClientId", "CreatedAt");
+
+                    b.ToTable("TherapistNotes");
+                });
+
             modelBuilder.Entity("Continum.Api.Models.Appointment", b =>
                 {
+                    b.HasOne("Continum.Api.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Continum.Api.Models.Therapist", "Therapist")
                         .WithMany()
                         .HasForeignKey("TherapistId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Client");
+
                     b.Navigation("Therapist");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.JournalEntry", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.SessionAttendance", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Continum.Api.Models.Therapist", b =>
@@ -282,6 +449,23 @@ namespace Continum.Api.Data.Migrations
                         });
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.TherapistNote", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Continum.Api.Models.Therapist", null)
+                        .WithMany()
+                        .HasForeignKey("TherapistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Client");
                 });
 #pragma warning restore 612, 618
         }

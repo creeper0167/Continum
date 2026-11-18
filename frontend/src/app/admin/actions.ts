@@ -160,6 +160,8 @@ export async function saveTherapist(_prev: FormState, formData: FormData): Promi
     isActive: formData.get("isActive") === "on",
     displayOrder: Number(formData.get("displayOrder")) || 0,
     schedule: parse<unknown[]>("schedule", []),
+    loginPhone: String(formData.get("loginPhone") ?? "").trim() || null,
+    newPassword: String(formData.get("newPassword") ?? "") || null,
   };
 
   try {
