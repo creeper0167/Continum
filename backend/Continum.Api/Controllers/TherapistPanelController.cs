@@ -94,6 +94,33 @@ public class TherapistPanelController(
         return Dto(appointment);
     }
 
+    /// <summary>The transcript of one of the therapist's own sessions, as a timed dialogue.</summary>
+    [HttpGet("appointments/{id:int}/transcript")]
+    public async Task<ActionResult<SessionTranscriptDto>> Transcript(int id, CancellationToken ct)
+    {
+        var me = await db.FindCurrentTherapistAsync(User, ct);
+        if (me is null) return SessionInvalid();
+
+        var appointment = await db.Appointments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id && a.TherapistId == me.Id, ct);
+        var transcript = appointment is null ? null : await db.SessionTranscripts.AsNoTracking()
+            .Include(t => t.Segments.OrderBy(s => s.StartsAt))
+            .SingleOrDefaultAsync(t => t.AppointmentId == id, ct);
+        if (appointment is null || transcript is null)
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "متنی برای این جلسه وجود ندارد.");
+
+        var origin = transcript.Segments.Count > 0 ? transcript.Segments.Min(s => s.StartsAt) : transcript.StartedAt;
+        var lines = transcript.Segments
+            .Select(s => new TranscriptLineDto(
+                s.Role,
+                booking.ToLocal(s.StartsAt).ToString("HH:mm:ss"),
+                (int)Math.Max(0, (s.StartsAt - origin).TotalSeconds),
+                s.Text))
+            .ToList();
+
+        return new SessionTranscriptDto(appointment.Id, appointment.ClientName, appointment.StartsAt.ToString("yyyy-MM-ddTHH:mm"),
+            transcript.Status, transcript.Error, lines);
+    }
+
     [HttpGet("clients")]
     public async Task<ActionResult<IReadOnlyList<TherapistClientDto>>> Clients([FromQuery] string? q, CancellationToken ct)
     {
@@ -149,10 +176,16 @@ public class TherapistPanelController(
             .GroupBy(x => x.AppointmentId)
             .ToDictionary(g => g.Key, g => booking.ToLocal(g.Min(x => x.JoinedAt)).ToString("yyyy-MM-ddTHH:mm"));
 
+        var transcripts = await db.SessionTranscripts.AsNoTracking()
+            .Where(t => ids.Contains(t.AppointmentId))
+            .ToDictionaryAsync(t => t.AppointmentId, t => t.Status, ct);
+
         var now = booking.LocalNow;
         return new TherapistClientDetailDto(
             Summarize(client, appointments.Select(a => (a.StartsAt, a.Status)), now),
-            appointments.Select(a => TherapistAppointmentDto.From(a, now, video.Value, firstJoins.GetValueOrDefault(a.Id))).ToList(),
+            appointments.Select(a => TherapistAppointmentDto.From(
+                a, now, video.Value, firstJoins.GetValueOrDefault(a.Id),
+                transcripts.TryGetValue(a.Id, out var t) ? t : null)).ToList(),
             notes.Select(TherapistNoteDto.From).ToList());
     }
 

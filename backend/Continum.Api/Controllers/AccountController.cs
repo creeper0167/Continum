@@ -42,6 +42,8 @@ public class AccountController(
             Phone = phone,
             CreatedAt = now,
             LastLoginAt = now,
+            TranscriptionConsent = request.TranscriptionConsent,
+            TranscriptionConsentAt = request.TranscriptionConsent ? now : null,
         };
         client.PasswordHash = clientHasher.HashPassword(client, request.Password);
         db.Clients.Add(client);
@@ -110,13 +112,13 @@ public class AccountController(
             var therapist = await db.FindCurrentTherapistAsync(User, ct);
             return therapist is null
                 ? Problem401(SessionInvalid)
-                : new AccountProfileDto(AccountRole.Therapist, therapist.Id, therapist.FullName, therapist.LoginPhone!, therapist.CreatedAt);
+                : new AccountProfileDto(AccountRole.Therapist, therapist.Id, therapist.FullName, therapist.LoginPhone!, therapist.CreatedAt, null);
         }
 
         var client = await db.FindCurrentClientAsync(User, ct);
         return client is null
             ? Problem401(SessionInvalid)
-            : new AccountProfileDto(AccountRole.Client, client.Id, client.FullName, client.Phone, client.CreatedAt);
+            : new AccountProfileDto(AccountRole.Client, client.Id, client.FullName, client.Phone, client.CreatedAt, client.TranscriptionConsent);
     }
 
     /// <summary>Clients can change their name. A therapist's name is their public profile, managed by the admin.</summary>
@@ -133,6 +135,23 @@ public class AccountController(
         // A fresh token so the name shown in the header updates too.
         var (token, expiresAt) = tokens.CreateToken(client);
         return new AccountSessionDto(token, expiresAt, AccountRole.Client, client.FullName);
+    }
+
+    /// <summary>Clients can give or withdraw consent to session transcription at any time; it applies to later sessions.</summary>
+    [HttpPut("consent")]
+    [Authorize(Roles = Roles.Client)]
+    public async Task<IActionResult> UpdateConsent(ConsentRequest request, CancellationToken ct)
+    {
+        var client = await db.FindCurrentClientAsync(User, ct);
+        if (client is null) return Problem401(SessionInvalid);
+
+        if (client.TranscriptionConsent != request.TranscriptionConsent)
+        {
+            client.TranscriptionConsent = request.TranscriptionConsent;
+            client.TranscriptionConsentAt = request.TranscriptionConsent ? clock.GetUtcNow().UtcDateTime : null;
+            await db.SaveChangesAsync(ct);
+        }
+        return NoContent();
     }
 
     [HttpPut("password")]

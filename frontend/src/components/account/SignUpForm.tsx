@@ -14,6 +14,7 @@ export function SignUpForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [consent, setConsent] = useState(false);
   const errors = state.fieldErrors ?? {};
 
   return (
@@ -89,6 +90,23 @@ export function SignUpForm() {
           <FieldError messages={errors.confirm} />
         </label>
       </div>
+
+      <label className="flex items-start gap-3 rounded-2xl bg-surface p-4 text-sm leading-7">
+        <input
+          type="checkbox"
+          name="transcriptionConsent"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          className="mt-1.5 size-4 shrink-0 accent-brand-600"
+        />
+        <span>
+          موافقم صدای جلسه‌های تصویری‌ام ضبط و به متن تبدیل شود تا درمانگرم بتواند آن را مرور کند.
+          <span className="block text-xs text-muted">
+            اختیاری است. متن فقط برای درمانگر همان جلسه قابل مشاهده است، فایل صدا پس از تبدیل حذف می‌شود و هر زمان می‌توانید
+            از تنظیمات حساب آن را لغو کنید.
+          </span>
+        </span>
+      </label>
 
       <SubmitButton pending={pending} className="w-full">
         ساخت حساب

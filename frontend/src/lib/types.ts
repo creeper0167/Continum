@@ -117,7 +117,15 @@ export type AdminAppointment = {
 
 export type UserRole = "client" | "therapist";
 
-export type AccountProfile = { role: UserRole; id: number; fullName: string; phone: string; memberSince: string };
+export type AccountProfile = {
+  role: UserRole;
+  id: number;
+  fullName: string;
+  phone: string;
+  memberSince: string;
+  /** Clients only: agreed to session transcription. */
+  transcriptionConsent: boolean | null;
+};
 
 export type ClientAppointment = {
   id: number;
@@ -157,6 +165,7 @@ export type TherapistAppointment = {
   canJoinVideo: boolean;
   /** Clinic-local time the client first entered the video room. */
   clientJoinedAt: string | null;
+  transcriptStatus: TranscriptStatus | null;
 };
 
 export type TherapistSelf = {
@@ -218,6 +227,8 @@ export type VideoSessionInfo = {
   endsInSeconds: number;
   /** Why the session can't be joined at all. */
   blocked: string | null;
+  /** The session is recorded for a transcript (the client agreed). */
+  transcribed: boolean;
 };
 
 export type VideoJoin = {
@@ -228,4 +239,17 @@ export type VideoJoin = {
   displayName: string;
   otherName: string;
   closesInSeconds: number;
+};
+
+// ---------- Transcripts ----------
+
+export type TranscriptStatus = "recording" | "processing" | "ready" | "failed";
+
+export type SessionTranscript = {
+  appointmentId: number;
+  clientName: string;
+  startsAt: string;
+  status: TranscriptStatus;
+  error: string | null;
+  lines: { role: "client" | "therapist"; time: string; offsetSeconds: number; text: string }[];
 };

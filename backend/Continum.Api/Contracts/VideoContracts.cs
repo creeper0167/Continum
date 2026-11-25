@@ -19,6 +19,8 @@ public record VideoSessionInfoDto(
     // Seconds until the scheduled end of the session.
     int EndsInSeconds,
     // Why the session can't be joined at all, or null.
-    string? Blocked);
+    string? Blocked,
+    // Transcription is on and the client agreed: the session is recorded for a transcript.
+    bool Transcribed);
 
 public record VideoJoinDto(string ServerUrl, string Token, string RoomName, string Identity, string DisplayName, string OtherName, int ClosesInSeconds);

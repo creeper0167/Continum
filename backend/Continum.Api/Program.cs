@@ -19,6 +19,7 @@ builder.Services.Configure<AdminSeedOptions>(builder.Configuration.GetSection(Ad
 builder.Services.Configure<BookingOptions>(builder.Configuration.GetSection(BookingOptions.SectionName));
 builder.Services.Configure<DemoAccountsOptions>(builder.Configuration.GetSection(DemoAccountsOptions.SectionName));
 builder.Services.Configure<VideoOptions>(builder.Configuration.GetSection(VideoOptions.SectionName));
+builder.Services.Configure<TranscriptionOptions>(builder.Configuration.GetSection(TranscriptionOptions.SectionName));
 
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 if (Encoding.UTF8.GetByteCount(jwt.Key) < 32)
@@ -38,6 +39,11 @@ builder.Services.AddSingleton<IPasswordHasher<Therapist>, PasswordHasher<Therapi
 builder.Services.AddSingleton<IPasswordHasher<Client>, PasswordHasher<Client>>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddSingleton<LiveKitTokens>();
+// Session transcripts: recorder service -> audio chunks -> self-hosted Whisper -> timed dialogue.
+builder.Services.AddHttpClient<WhisperClient>(c => c.Timeout = TimeSpan.FromMinutes(30));
+builder.Services.AddHttpClient<RecorderClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<SessionRecordingTrigger>();
+builder.Services.AddHostedService<TranscriptionWorker>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -90,8 +96,14 @@ else
 }
 
 // The Next.js server calls this API on behalf of visitors and sends their IP in X-Forwarded-For.
-// By default only loopback proxies are trusted; add KnownProxies/KnownNetworks when hosting apart.
-app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor });
+// Only loopback is trusted by default; when the frontend runs elsewhere (e.g. another container),
+// list its network in ForwardedHeaders:KnownNetworks (CIDR, e.g. "172.28.0.0/16").
+var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor };
+foreach (var cidr in app.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+{
+    forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+}
+app.UseForwardedHeaders(forwarded);
 app.UseStaticFiles(); // serves wwwroot/uploads
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -100,6 +112,8 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-await DbSeeder.SeedAsync(app.Services, seedSamplePosts: app.Environment.IsDevelopment());
+// Sample posts, therapists and demo accounts: on in Development, opt-in elsewhere with Seed:SampleData=true.
+await DbSeeder.SeedAsync(app.Services,
+    seedSamplePosts: app.Configuration.GetValue("Seed:SampleData", app.Environment.IsDevelopment()));
 
 app.Run();

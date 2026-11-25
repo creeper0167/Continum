@@ -84,6 +84,33 @@ public class LiveKitTokens(IOptions<VideoOptions> options)
     }
 
     /// <summary>
+    /// Token for the recorder service: a hidden participant that only subscribes, so the people in the call
+    /// never see it as a participant (the call screen shows a «transcribing» notice instead).
+    /// </summary>
+    public string CreateRecorderToken(string room, DateTime expiresUtc)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["iss"] = _options.ApiKey,
+            ["sub"] = "recorder",
+            ["name"] = "recorder",
+            ["nbf"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 10,
+            ["exp"] = new DateTimeOffset(expiresUtc, TimeSpan.Zero).ToUnixTimeSeconds(),
+            ["video"] = new Dictionary<string, object>
+            {
+                ["room"] = room,
+                ["roomJoin"] = true,
+                ["canPublish"] = false,
+                ["canPublishData"] = false,
+                ["canSubscribe"] = true,
+                ["hidden"] = true,
+                ["recorder"] = true,
+            },
+        };
+        return Sign(payload);
+    }
+
+    /// <summary>
     /// Checks a webhook's Authorization header: a JWT from our API key, signed with our secret, whose
     /// "sha256" claim matches the request body.
     /// </summary>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PasswordForm, ProfileForm } from "@/components/panel/SettingsForms";
+import { ConsentForm, PasswordForm, ProfileForm } from "@/components/panel/SettingsForms";
 import { PageTitle, PanelSkeleton, panelCard } from "@/components/panel/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhone } from "@/lib/format";
@@ -43,7 +43,10 @@ async function Settings() {
       </div>
 
       {profile.role === "client" ? (
-        <ProfileForm fullName={profile.fullName} />
+        <>
+          <ProfileForm fullName={profile.fullName} />
+          <ConsentForm consent={profile.transcriptionConsent ?? false} />
+        </>
       ) : (
         <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-7 text-sky-800">
           نام و مشخصات صفحه عمومی شما توسط مدیر سایت ویرایش می‌شود.

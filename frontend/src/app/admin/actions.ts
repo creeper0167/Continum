@@ -9,6 +9,7 @@ import { POSTS_TAG } from "@/lib/blog";
 import { forwardedFor } from "@/lib/client-ip";
 import { THERAPISTS_TAG } from "@/lib/therapists";
 import { SESSION_COOKIE } from "@/lib/session";
+import { setSessionCookie } from "@/lib/user-session";
 import type { AdminPost, ProblemDetails } from "@/lib/types";
 
 export type FormState = {
@@ -48,13 +49,7 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   }
 
   const { token, expiresAt } = (await res.json()) as { token: string; expiresAt: string };
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: new Date(expiresAt.endsWith("Z") ? expiresAt : `${expiresAt}Z`),
-  });
+  await setSessionCookie(SESSION_COOKIE, token, expiresAt);
 
   // Only allow redirects back into the admin panel.
   redirect(next.startsWith("/admin") && !next.startsWith("//") ? next : "/admin");

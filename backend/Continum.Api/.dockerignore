@@ -1,0 +1,12 @@
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+*.user
+appsettings.Development.json
+Properties/launchSettings.json
+wwwroot/uploads/*
+!wwwroot/uploads/.gitkeep
+Dockerfile
+.dockerignore

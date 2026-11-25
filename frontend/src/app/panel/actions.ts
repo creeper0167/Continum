@@ -73,7 +73,8 @@ export async function signUp(_prev: AccountFormState, formData: FormData): Promi
     return { error: "لطفاً خطاهای فرم را برطرف کنید.", fieldErrors: { confirm: ["تکرار رمز عبور یکسان نیست."] } };
   }
 
-  const result = await postAccount("/api/account/register", { fullName, phone, password });
+  const transcriptionConsent = formData.get("transcriptionConsent") === "on";
+  const result = await postAccount("/api/account/register", { fullName, phone, password, transcriptionConsent });
   if (!("token" in result)) return result;
 
   await setSessionCookie(USER_COOKIE, result.token, result.expiresAt);
@@ -99,6 +100,21 @@ export async function updateProfile(_prev: AccountFormState, formData: FormData)
   }
   refresh();
   return { message: "نام شما ذخیره شد." };
+}
+
+export async function updateConsent(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  const transcriptionConsent = formData.get("transcriptionConsent") === "on";
+  try {
+    await userFetch("/api/account/consent", { method: "PUT", body: JSON.stringify({ transcriptionConsent }) });
+  } catch (error) {
+    return fromApiError(error, "ذخیره ناموفق بود.");
+  }
+  refresh();
+  return {
+    message: transcriptionConsent
+      ? "موافقت شما ثبت شد. جلسه‌های تصویری بعدی برای درمانگرتان به متن تبدیل می‌شوند."
+      : "موافقت شما لغو شد. جلسه‌های بعدی ضبط نمی‌شوند.",
+  };
 }
 
 export async function changePassword(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {

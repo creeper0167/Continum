@@ -91,6 +91,7 @@ export function VideoSession({ info, homeHref }: { info: VideoSessionInfo; homeH
           otherName={join.otherName}
           selfName={join.displayName}
           endsInSeconds={info.endsInSeconds}
+          transcribed={info.transcribed}
           error={error}
           onDismissError={() => setError(null)}
         />
@@ -177,9 +178,18 @@ export function VideoSession({ info, homeHref }: { info: VideoSessionInfo; homeH
             >
               {pending ? "در حال اتصال…" : open ? "ورود به جلسه" : "هنوز زمان ورود نرسیده"}
             </button>
-            <p className="text-center text-xs leading-6 text-muted">
-              تصویر و صدای شما فقط برای طرف دیگر جلسه پخش می‌شود و ضبط نمی‌شود.
-            </p>
+            {info.transcribed ? (
+              <p className="rounded-2xl bg-violet-50 px-4 py-3 text-xs leading-6 text-violet-800">
+                <span className="font-bold">📝 این جلسه به متن تبدیل می‌شود.</span>{" "}
+                {isTherapist
+                  ? "مراجع با ضبط صدا برای تهیه متن موافقت کرده است. متن پس از پایان جلسه در پرونده مراجع نمایش داده می‌شود."
+                  : "طبق موافقت شما، صدای جلسه برای تهیه متن ضبط می‌شود و فقط درمانگرتان متن را می‌بیند. از تنظیمات حساب می‌توانید آن را لغو کنید."}
+              </p>
+            ) : (
+              <p className="text-center text-xs leading-6 text-muted">
+                تصویر و صدای شما فقط برای طرف دیگر جلسه پخش می‌شود و ضبط نمی‌شود.
+              </p>
+            )}
           </>
         )}
 
@@ -263,12 +273,14 @@ function CallStage({
   otherName,
   selfName,
   endsInSeconds,
+  transcribed,
   error,
   onDismissError,
 }: {
   otherName: string;
   selfName: string;
   endsInSeconds: number;
+  transcribed: boolean;
   error: string | null;
   onDismissError: () => void;
 }) {
@@ -291,12 +303,23 @@ function CallStage({
                 : "در حال اتصال…"}
           </p>
         </div>
-        <span
-          className={`rounded-full px-3 py-1 text-sm tabular-nums ${endsIn > 0 ? "bg-white/10" : "bg-amber-500/20 text-amber-200"}`}
-          title={endsIn > 0 ? "زمان باقی‌مانده تا پایان جلسه" : "زمان جلسه تمام شده است"}
-        >
-          {endsIn > 0 ? `${clock(endsIn)} باقی‌مانده` : `${clock(endsIn)} بیش از زمان`}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          {transcribed && (
+            <span
+              className="flex items-center gap-1.5 rounded-full bg-violet-500/25 px-3 py-1 text-xs text-violet-100"
+              title="صدای این جلسه برای تهیه متن ضبط می‌شود"
+            >
+              <span className="size-2 animate-pulse rounded-full bg-red-400" />
+              تهیه متن جلسه
+            </span>
+          )}
+          <span
+            className={`rounded-full px-3 py-1 text-sm tabular-nums ${endsIn > 0 ? "bg-white/10" : "bg-amber-500/20 text-amber-200"}`}
+            title={endsIn > 0 ? "زمان باقی‌مانده تا پایان جلسه" : "زمان جلسه تمام شده است"}
+          >
+            {endsIn > 0 ? `${clock(endsIn)} باقی‌مانده` : `${clock(endsIn)} بیش از زمان`}
+          </span>
+        </div>
       </header>
 
       {error && (

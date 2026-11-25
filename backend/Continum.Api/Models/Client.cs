@@ -15,4 +15,9 @@ public class Client
     public DateTime CreatedAt { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>The client agreed that their video sessions may be recorded and transcribed for their therapist.</summary>
+    public bool TranscriptionConsent { get; set; }
+
+    public DateTime? TranscriptionConsentAt { get; set; }
 }

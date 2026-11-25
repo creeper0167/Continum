@@ -12,6 +12,7 @@ import type {
   TherapistClient,
   TherapistClientDetail,
   TherapistDashboard,
+  SessionTranscript,
   VideoSessionInfo,
 } from "./types";
 
@@ -83,3 +84,6 @@ export const getTherapistClient = (id: number) => userFetch<TherapistClientDetai
 // ---------- Video sessions ----------
 
 export const getVideoSession = (appointmentId: number) => userFetch<VideoSessionInfo>(`/api/sessions/${appointmentId}`);
+
+export const getSessionTranscript = (appointmentId: number) =>
+  userFetch<SessionTranscript>(`/api/therapist/appointments/${appointmentId}/transcript`);

@@ -53,6 +53,19 @@ export function TherapistSessionRow({ appointment: a, returnTo, showDate = false
         {a.clientJoinedAt && (
           <p className="text-xs text-sky-700">مراجع ساعت {faNumber(a.clientJoinedAt.slice(11, 16))} وارد جلسه تصویری شد.</p>
         )}
+        {a.transcriptStatus && (
+          <Link
+            href={`/panel/therapist/sessions/${a.id}/transcript`}
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-violet-700 hover:underline"
+          >
+            <span aria-hidden>📝</span>
+            {a.transcriptStatus === "ready"
+              ? "متن جلسه"
+              : a.transcriptStatus === "failed"
+                ? "متن جلسه (ناموفق)"
+                : "متن جلسه در حال آماده‌سازی…"}
+          </Link>
+        )}
       </div>
 
       <div className="flex shrink-0 flex-wrap gap-1">

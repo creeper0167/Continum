@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:5080";
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle for the Docker image (.next/standalone).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

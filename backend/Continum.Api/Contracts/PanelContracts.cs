@@ -60,12 +60,25 @@ public record TherapistAppointmentDto(
     string? Note,
     bool CanJoinVideo,
     // Clinic-local time the client first entered the video room, when known.
-    string? ClientJoinedAt)
+    string? ClientJoinedAt,
+    // Transcript status when the session was transcribed.
+    TranscriptStatus? TranscriptStatus)
 {
-    public static TherapistAppointmentDto From(Appointment a, DateTime localNow, VideoOptions video, string? clientJoinedAt = null) => new(
+    public static TherapistAppointmentDto From(
+        Appointment a, DateTime localNow, VideoOptions video, string? clientJoinedAt = null, TranscriptStatus? transcript = null) => new(
         a.Id, a.StartsAt.ToString("yyyy-MM-ddTHH:mm"), a.DurationMinutes, a.SessionType, a.Status,
-        a.ClientId, a.ClientName, a.ClientPhone, a.Note, VideoRules.ShowJoinButton(a, localNow, video), clientJoinedAt);
+        a.ClientId, a.ClientName, a.ClientPhone, a.Note, VideoRules.ShowJoinButton(a, localNow, video), clientJoinedAt, transcript);
 }
+
+public record TranscriptLineDto(string Role, string Time, int OffsetSeconds, string Text);
+
+public record SessionTranscriptDto(
+    int AppointmentId,
+    string ClientName,
+    string StartsAt,
+    TranscriptStatus Status,
+    string? Error,
+    IReadOnlyList<TranscriptLineDto> Lines);
 
 public record TherapistSelfDto(int Id, string FullName, string Slug, string Title, string Accent, string? PhotoUrl, int SessionMinutes, bool IsActive)
 {

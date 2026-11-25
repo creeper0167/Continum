@@ -31,11 +31,19 @@ public class RegisterRequest
     [Required(ErrorMessage = "رمز عبور را وارد کنید.")]
     [StringLength(100, MinimumLength = 8, ErrorMessage = "رمز عبور باید حداقل ۸ کاراکتر باشد.")]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>Agreement to record and transcribe video sessions for the therapist.</summary>
+    public bool TranscriptionConsent { get; set; }
+}
+
+public class ConsentRequest
+{
+    public bool TranscriptionConsent { get; set; }
 }
 
 public record AccountSessionDto(string Token, DateTime ExpiresAt, AccountRole Role, string DisplayName);
 
-public record AccountProfileDto(AccountRole Role, int Id, string FullName, string Phone, DateTime MemberSince);
+public record AccountProfileDto(AccountRole Role, int Id, string FullName, string Phone, DateTime MemberSince, bool? TranscriptionConsent);
 
 public class UpdateProfileRequest
 {

@@ -21,3 +21,12 @@ Thumbs.db
 
 # Local dev tools (LiveKit server binary)
 tools/
+
+# Docker Compose secrets
+/.env
+
+# Exported Docker image archives
+docker-images/
+
+# Audio chunks waiting for transcription (development)
+backend/**/recordings/

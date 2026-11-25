@@ -21,6 +21,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<SessionAttendance> SessionAttendances => Set<SessionAttendance>();
 
+    public DbSet<SessionRecording> SessionRecordings => Set<SessionRecording>();
+
+    public DbSet<SessionTranscript> SessionTranscripts => Set<SessionTranscript>();
+
+    public DbSet<TranscriptSegment> TranscriptSegments => Set<TranscriptSegment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Post>(post =>
@@ -111,6 +117,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(a => a.AppointmentId)
                 .OnDelete(DeleteBehavior.Cascade);
             attendance.HasIndex(a => new { a.AppointmentId, a.Role, a.JoinedAt });
+        });
+
+        modelBuilder.Entity<SessionRecording>(recording =>
+        {
+            recording.Property(r => r.Role).HasMaxLength(20);
+            recording.Property(r => r.FilePath).HasMaxLength(500);
+            recording.Property(r => r.Error).HasMaxLength(1000);
+            recording.HasOne<Appointment>().WithMany().HasForeignKey(r => r.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+            recording.HasIndex(r => new { r.Status, r.CreatedAt });
+            recording.HasIndex(r => r.AppointmentId);
+        });
+
+        modelBuilder.Entity<SessionTranscript>(transcript =>
+        {
+            transcript.HasKey(t => t.AppointmentId);
+            transcript.Property(t => t.Error).HasMaxLength(1000);
+            transcript.HasOne<Appointment>().WithOne().HasForeignKey<SessionTranscript>(t => t.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+            transcript.HasMany(t => t.Segments).WithOne().HasForeignKey(s => s.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+            transcript.HasIndex(t => t.Status);
+        });
+
+        modelBuilder.Entity<TranscriptSegment>(segment =>
+        {
+            segment.Property(s => s.Role).HasMaxLength(20);
+            segment.Property(s => s.Text).HasMaxLength(4000);
+            segment.HasIndex(s => new { s.AppointmentId, s.StartsAt });
         });
 
         modelBuilder.Entity<AdminUser>(user =>

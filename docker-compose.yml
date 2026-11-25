@@ -1,0 +1,134 @@
+# Continum: frontend (Next.js), API (.NET) and LiveKit for video sessions.
+#   cp .env.example .env   # then fill in the secrets
+#   docker compose up -d --build
+# The site is served on http://localhost:${WEB_PORT:-3000}. The API is only reachable inside the
+# Docker network: the browser talks to Next.js, which calls the API server-side.
+
+name: continum
+
+services:
+  api:
+    build: ./backend/Continum.Api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env (at least 32 characters)}
+      Admin__Username: ${ADMIN_USERNAME:-admin}
+      Admin__Password: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      Video__ServerUrl: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+      Video__ApiKey: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY in .env}
+      Video__ApiSecret: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET in .env}
+      Booking__TimeZone: ${CLINIC_TIME_ZONE:-Asia/Tehran}
+      # Sample posts, therapists and demo logins (for trying the app; keep false in production).
+      Seed__SampleData: ${SEED_SAMPLE_DATA:-false}
+      DemoAccounts__Password: ${DEMO_PASSWORD:-}
+      DemoAccounts__TherapistPhone: "09120000001"
+      DemoAccounts__ClientPhone: "09120000002"
+      # Trust X-Forwarded-For from the frontend container so rate limits apply per visitor.
+      ForwardedHeaders__KnownNetworks__0: 172.28.0.0/16
+      # Session transcripts (clients who agreed): recorder -> self-hosted Whisper.
+      Transcription__Enabled: ${TRANSCRIPTION_ENABLED:-false}
+      Transcription__BaseUrl: ${WHISPER_URL:-http://whisper:8000/v1}
+      Transcription__Model: ${WHISPER_MODEL:-Systran/faster-whisper-large-v3}
+      Transcription__Language: ${TRANSCRIPTION_LANGUAGE:-fa}
+      Transcription__RecorderKey: ${RECORDER_KEY:-}
+      # The recorder shares LiveKit's network namespace, so it answers on the livekit host name
+      # and reaches LiveKit itself on localhost.
+      Transcription__RecorderUrl: http://livekit:8090
+      Transcription__RecorderLiveKitUrl: ws://localhost:7880
+      Transcription__StoragePath: /app/recordings
+    volumes:
+      - api-data:/app/data
+      - uploads:/app/wwwroot/uploads
+      - recordings:/app/recordings
+    networks: [continum]
+    healthcheck:
+      # The runtime image has no curl; check that Kestrel accepts connections.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://api:8080
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8080
+      # Session cookies need HTTPS unless this is false (e.g. plain http on a LAN address).
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [continum]
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    # The address browsers use to send media. 127.0.0.1 works for a browser on this machine;
+    # use the server's LAN or public IP when others connect.
+    command: ["--node-ip", "${LIVEKIT_NODE_IP:-127.0.0.1}"]
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://api:8080/api/livekit/webhook
+        logging:
+          level: info
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+    networks: [continum]
+
+  # ---- Session transcripts (enable with COMPOSE_PROFILES=transcription) ----
+
+  recorder:
+    build: ./recorder
+    profiles: [transcription]
+    restart: unless-stopped
+    # Shares LiveKit's network namespace: media flows over localhost, which works with any LIVEKIT_NODE_IP.
+    network_mode: "service:livekit"
+    environment:
+      PORT: 8090
+      # The recorder refuses to start without it.
+      RECORDER_KEY: ${RECORDER_KEY:-}
+      API_URL: http://api:8080
+    depends_on: [livekit, api]
+
+  whisper:
+    # Self-hosted, OpenAI-compatible speech-to-text (faster-whisper). Use a GPU image for long sessions.
+    image: ${WHISPER_IMAGE:-fedirz/faster-whisper-server:latest-cpu}
+    profiles: [transcription]
+    restart: unless-stopped
+    environment:
+      WHISPER__MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-large-v3}
+    volumes:
+      - whisper-models:/root/.cache/huggingface
+    networks: [continum]
+
+networks:
+  continum:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  api-data:
+  uploads:
+  recordings:
+  whisper-models:

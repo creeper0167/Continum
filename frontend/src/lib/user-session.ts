@@ -36,11 +36,17 @@ export async function getUserSession(): Promise<UserSession | null> {
   return decodeUserToken(await getUserToken());
 }
 
+/**
+ * Session cookies are Secure (HTTPS only) in production. Set COOKIE_SECURE=false only for
+ * plain-http setups such as trying the Docker stack on a LAN address.
+ */
+const secureCookies = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production";
+
 /** Stores a session token from the API in an httpOnly cookie that expires with the token. */
 export async function setSessionCookie(name: string, token: string, expiresAt: string) {
   (await cookies()).set(name, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookies,
     sameSite: "lax",
     path: "/",
     expires: new Date(/[zZ]|[+-]\d\d:\d\d$/.test(expiresAt) ? expiresAt : `${expiresAt}Z`),

@@ -34,7 +34,41 @@ npm run dev
   ```
 
   The config listens on `127.0.0.1` only. To join a call from another device or a sandboxed browser, add this machine's LAN address to `bind_addresses` and set `rtc.node_ip` to it.
+- Session transcripts need two more processes in development: a Whisper server and the recorder (port 8091, because 8090 is often taken on Windows):
+
+  ```bash
+  docker run -d --name continum-whisper -p 8000:8000 -v whisper-models:/root/.cache/huggingface fedirz/faster-whisper-server:latest-cpu
+  ```
+
+  ```bash
+  cd recorder && npm install && PORT=8091 RECORDER_KEY=dev-only-recorder-key-change-me npm start
+  ```
+
+  Development uses the small Whisper model for speed. Use `large-v3` for real Persian sessions.
 - Client and therapist panels: <http://localhost:3000/login>. In development, demo accounts are created from the `DemoAccounts` section of the same file: the therapist login belongs to the first sample therapist, and the demo client has sample sessions, journal entries and a therapist note.
+
+## Running with Docker
+
+`docker-compose.yml` runs the whole stack: **web** (Next.js, standalone build), **api** (.NET) and **livekit** (video).
+
+```bash
+cp .env.example .env
+# Fill in JWT_KEY, ADMIN_PASSWORD and LIVEKIT_API_SECRET (32+ characters each; e.g. openssl rand -base64 48)
+docker compose up -d --build
+```
+
+Open <http://localhost:3000> (or `WEB_PORT`). To try the app with sample posts, therapists and the demo logins, set `SEED_SAMPLE_DATA=true` and a `DEMO_PASSWORD` before the first start.
+
+- **Only the website and LiveKit are published.** The API has no published port: the browser talks to Next.js, which calls `http://api:8080` inside the Docker network. Uploaded images reach the browser through the site's `/uploads` path.
+- **Data** lives in two volumes: `api-data` (the SQLite database) and `uploads` (images). `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **Video:** browsers connect to LiveKit at `LIVEKIT_PUBLIC_URL` and send media to `LIVEKIT_NODE_IP` on TCP 7881 and UDP 50000–50100. `127.0.0.1` only works for a browser on the Docker host; use the host's LAN or public IP for anyone else. LiveKit reports joins and leaves to the API over the internal network.
+- **Rate limits** stay per visitor: the API trusts `X-Forwarded-For` from the compose network (`172.28.0.0/16`).
+- **Transcripts:** `COMPOSE_PROFILES=transcription` also starts `recorder` and `whisper` (set `TRANSCRIPTION_ENABLED=true` and a `RECORDER_KEY`). The Whisper model downloads on first use into the `whisper-models` volume, and audio waits in the `recordings` volume until transcribed. `large-v3` on a CPU is slow, so use a GPU image (`WHISPER_IMAGE`) for many or long sessions.
+- **Cookies** are HTTPS-only. `http://localhost` is fine. From another device over plain http, set `COOKIE_SECURE=false`, and only on a trusted network.
+
+On a Linux server, LiveKit works best with host networking: in `docker-compose.yml` give the `livekit` service `network_mode: host`, remove its `ports` and `networks`, and change the webhook URL to the API's address on the host. Docker Desktop (Windows/macOS) forwards UDP through a proxy, which is fine for a browser on the same machine but can break calls from other networks.
+
+For production, put a reverse proxy with TLS (Caddy, nginx, Traefik) in front of `web` (port 3000) and of LiveKit's signalling port 7880 as `wss://`, then set `LIVEKIT_PUBLIC_URL` to that `wss://` address.
 
 ## Features
 
@@ -73,6 +107,12 @@ npm run dev
 - The API gives a room token only to the booked client and the session's therapist, and only inside the time window. Rooms are named `appointment-{id}` and participants `client-{id}` / `therapist-{id}`.
 - LiveKit webhooks (`/api/livekit/webhook`, verified with the API secret) record when each side joined and left. The therapist sees when the client joined.
 - Nothing is recorded. Recording and AI analysis can be added later with LiveKit Egress or a LiveKit agent that joins the room; get explicit consent from both sides first.
+
+**Session transcripts** (therapist only)
+- Clients agree once, with a checkbox at sign-up, and can change it any time in account settings. Only sessions of clients who agreed are recorded, and both sides see a «تهیه متن جلسه» notice in the waiting room and during the call.
+- When a consenting client enters the room, the API asks the **recorder** service (`recorder/`, Node + LiveKit SDK) to join as a hidden participant. It saves each speaker's audio separately (16 kHz mono WAV, up to 10-minute chunks) and uploads each chunk to the API. It leaves after the room has been empty for a minute.
+- A background worker in the API sends each chunk to a **self-hosted Whisper** server (any OpenAI-compatible `/audio/transcriptions` endpoint) and merges both speakers into one timed dialogue. Audio files are deleted once transcribed (`Transcription:KeepAudio` keeps them). Failed chunks are retried after 1, 2, 4, 8 and 16 minutes.
+- The therapist opens the transcript from the session in the client's file. It shows a chat-style dialogue with timestamps and a plain-text download.
 
 **Shared:** account settings (clients can change their name; everyone can change their password).
 
@@ -120,6 +160,9 @@ Browser ──► Next.js (3000) ──server-side fetch──► .NET API (5080
 | GET | `/api/sessions/{appointmentId}` (time window and status) | client, therapist of that session |
 | POST | `/api/sessions/{appointmentId}/join` (LiveKit room token) | client, therapist of that session |
 | POST | `/api/livekit/webhook` | LiveKit (signed) |
+| PUT | `/api/account/consent` | client |
+| GET | `/api/therapist/appointments/{id}/transcript` | therapist of that session |
+| POST | `/api/internal/recordings`, `/api/internal/recordings/{appointmentId}/complete` | recorder (`X-Recorder-Key`) |
 | GET/POST | `/api/admin/therapists` | admin |
 | GET/PUT/DELETE | `/api/admin/therapists/{id}` (delete is refused once a therapist has bookings; deactivate instead) | admin |
 | GET | `/api/admin/appointments?scope=upcoming\|past&status=&therapistId=` | admin |
@@ -140,10 +183,16 @@ The OpenAPI document is served at `/openapi/v1.json` in development.
 | `Booking:MinLeadMinutes` / `Booking:MaxDaysAhead` | Earliest bookable slot (default 120 minutes ahead) and booking window (default 30 days) |
 | `Video:ServerUrl` | LiveKit URL the browser connects to (`wss://…` in production) |
 | `Video:ApiKey` / `Video:ApiSecret` | LiveKit API key and secret; must match the LiveKit server (or LiveKit Cloud project) |
+| `Seed:SampleData` | Seed sample posts, therapists and demo accounts (default: on in Development only) |
+| `ForwardedHeaders:KnownNetworks` | CIDR networks whose `X-Forwarded-For` is trusted (the frontend's network when it isn't on the same machine) |
 | `Video:JoinEarlyMinutes` / `Video:LateGraceMinutes` / `Video:ShowButtonMinutes` | Session window (defaults 10, 30 and 60 minutes) |
+| `Transcription:Enabled` | Record and transcribe sessions of consenting clients |
+| `Transcription:BaseUrl` / `Model` / `Language` / `ApiKey` | Whisper server (OpenAI-compatible), model (default `Systran/faster-whisper-large-v3`), language (`fa`), optional key |
+| `Transcription:RecorderUrl` / `RecorderKey` / `RecorderLiveKitUrl` | Where the recorder listens, the shared secret, and the LiveKit URL as the recorder sees it |
+| `Transcription:StoragePath` / `KeepAudio` | Folder for audio chunks until transcribed; keep audio afterwards (default off) |
 | `DemoAccounts:*` | Development only: demo therapist and client logins. Leave unset in production. |
 
-Rate limits are per visitor IP. The Next.js server forwards it in `X-Forwarded-For`, which the API trusts only from loopback. If the two run on different hosts, add the frontend's address to `ForwardedHeadersOptions.KnownProxies` in `Program.cs`.
+Rate limits are per visitor IP. The Next.js server forwards it in `X-Forwarded-For`, which the API trusts only from loopback, plus any networks in `ForwardedHeaders:KnownNetworks`.
 
 For production, set the secrets through environment variables, for example `Jwt__Key` and `Admin__Password`.
 
@@ -151,7 +200,8 @@ For production, set the secrets through environment variables, for example `Jwt_
 
 | Key | Purpose |
 | --- | --- |
-| `API_URL` | URL of the .NET API, used server-side only |
+| `API_URL` | URL of the .NET API, used server-side only (also at build time for the `/uploads` rewrite) |
+| `COOKIE_SECURE` | `false` allows session cookies over plain http (default: HTTPS-only in production) |
 
 ## Database migrations
 
@@ -165,7 +215,7 @@ Migrations are applied automatically on startup.
 
 ## Next steps
 
-- AI for sessions: a LiveKit agent for live transcription and summaries, or Egress recordings for later analysis (with consent and encrypted storage)
+- AI on top of transcripts: session summaries and themes for the therapist; encrypt transcripts at rest
 - Persian speakers outside Iran: international phone numbers, per-user time zones, and currencies other than Toman
 - SMS: verify mobile numbers at sign-up (OTP), password reset, booking confirmations and reminders
 - Online payment for sessions

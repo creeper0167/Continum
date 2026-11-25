@@ -21,7 +21,8 @@ public class VideoSessionsController(
     AppDbContext db,
     BookingService booking,
     LiveKitTokens tokens,
-    IOptions<VideoOptions> options) : ControllerBase
+    IOptions<VideoOptions> options,
+    IOptions<TranscriptionOptions> transcription) : ControllerBase
 {
     private readonly VideoOptions _options = options.Value;
 
@@ -39,7 +40,9 @@ public class VideoSessionsController(
             appointment.Status, appointment.SessionType,
             (int)Math.Ceiling((opens - now).TotalSeconds), (int)Math.Floor((closes - now).TotalSeconds),
             (int)Math.Floor((appointment.StartsAt.AddMinutes(appointment.DurationMinutes) - now).TotalSeconds),
-            VideoRules.Blocker(appointment, now, _options));
+            VideoRules.Blocker(appointment, now, _options),
+            transcription.Value.IsConfigured && appointment.SessionType == SessionType.Online &&
+            await db.Clients.AnyAsync(c => c.Id == appointment.ClientId && c.TranscriptionConsent, ct));
     }
 
     [HttpPost("{id:int}/join")]
@@ -104,7 +107,8 @@ public class VideoSessionsController(
 [ApiController]
 [Route("api/livekit/webhook")]
 [AllowAnonymous]
-public class LiveKitWebhookController(AppDbContext db, LiveKitTokens tokens, ILogger<LiveKitWebhookController> logger) : ControllerBase
+public class LiveKitWebhookController(
+    AppDbContext db, LiveKitTokens tokens, SessionRecordingTrigger recording, ILogger<LiveKitWebhookController> logger) : ControllerBase
 {
     [HttpPost]
     [Consumes("application/webhook+json", "application/json")]
@@ -149,6 +153,10 @@ public class LiveKitWebhookController(AppDbContext db, LiveKitTokens tokens, ILo
         }
 
         await db.SaveChangesAsync(ct);
+
+        if (evt == "participant_joined" && role == "client")
+            await recording.OnClientJoinedAsync(appointmentId, ct);
+
         return Ok();
     }
 
