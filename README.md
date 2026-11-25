@@ -68,6 +68,8 @@ Open <http://localhost:3000> (or `WEB_PORT`). To try the app with sample posts, 
 
 On a Linux server, LiveKit works best with host networking: in `docker-compose.yml` give the `livekit` service `network_mode: host`, remove its `ports` and `networks`, and change the webhook URL to the API's address on the host. Docker Desktop (Windows/macOS) forwards UDP through a proxy, which is fine for a browser on the same machine but can break calls from other networks.
 
+**Deploying on a VPS:** see [deploy/README.md](deploy/README.md). `docker-compose.prod.yml` adds Caddy for automatic HTTPS and runs LiveKit with host networking.
+
 For production, put a reverse proxy with TLS (Caddy, nginx, Traefik) in front of `web` (port 3000) and of LiveKit's signalling port 7880 as `wss://`, then set `LIVEKIT_PUBLIC_URL` to that `wss://` address.
 
 ## Features

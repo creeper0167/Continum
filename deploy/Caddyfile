@@ -1,0 +1,13 @@
+# Reverse proxy with automatic HTTPS (Let's Encrypt). Both domains must point at this server.
+# SITE_DOMAIN and LIVEKIT_DOMAIN come from .env via docker-compose.prod.yml.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	# Next.js; it forwards the visitor's IP to the API (X-Forwarded-For) for per-visitor rate limits.
+	reverse_proxy 127.0.0.1:3000
+}
+
+{$LIVEKIT_DOMAIN} {
+	# LiveKit signalling (WebSocket). Media goes directly to the server on TCP 7881 / UDP 50000-50100.
+	reverse_proxy 127.0.0.1:7880
+}

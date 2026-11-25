@@ -1,0 +1,67 @@
+# Production overrides for a Linux VPS. Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# - Caddy terminates HTTPS for the site and for LiveKit's WebSocket (browsers need HTTPS for camera/mic).
+# - LiveKit and the recorder use host networking: WebRTC works best without Docker's port forwarding.
+# - web and api listen on 127.0.0.1 only; nothing but Caddy and LiveKit's media ports face the internet.
+# See deploy/README.md for the full walkthrough.
+
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:3000:3000"
+    environment:
+      COOKIE_SECURE: "true"
+
+  api:
+    # Published on loopback so LiveKit's webhooks and the recorder (host network) can reach it.
+    ports:
+      - "127.0.0.1:8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      Transcription__RecorderUrl: http://host.docker.internal:8090
+      Transcription__RecorderLiveKitUrl: ws://127.0.0.1:7880
+
+  livekit:
+    network_mode: host
+    ports: !reset []
+    networks: !reset {}
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://127.0.0.1:8080/api/livekit/webhook
+        logging:
+          level: info
+
+  recorder:
+    network_mode: host
+    environment:
+      API_URL: http://127.0.0.1:8080
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env, e.g. continum.example.com}
+      LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN:?Set LIVEKIT_DOMAIN in .env, e.g. livekit.continum.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, livekit]
+
+volumes:
+  caddy-data:
+  caddy-config:

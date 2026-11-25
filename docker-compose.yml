@@ -19,6 +19,8 @@ services:
       Video__ApiKey: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY in .env}
       Video__ApiSecret: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET in .env}
       Booking__TimeZone: ${CLINIC_TIME_ZONE:-Asia/Tehran}
+      # Earliest bookable slot in minutes (set 0 temporarily to test a call right away).
+      Booking__MinLeadMinutes: ${BOOKING_MIN_LEAD_MINUTES:-120}
       # Sample posts, therapists and demo logins (for trying the app; keep false in production).
       Seed__SampleData: ${SEED_SAMPLE_DATA:-false}
       DemoAccounts__Password: ${DEMO_PASSWORD:-}
