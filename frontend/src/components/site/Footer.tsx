@@ -17,6 +17,9 @@ export function Footer() {
           <Link href="/blog" className="hover:text-brand-700">
             وبلاگ
           </Link>
+          <Link href="/canvas" className="hover:text-brand-700">
+            بوم مدل کسب‌وکار
+          </Link>
         </nav>
       </div>
     </footer>
