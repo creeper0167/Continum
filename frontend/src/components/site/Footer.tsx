@@ -14,6 +14,9 @@ export function Footer() {
           </div>
         </div>
         <nav className="flex gap-5 text-sm text-muted">
+          <Link href="/therapists" className="hover:text-brand-700">
+            درمانگران
+          </Link>
           <Link href="/blog" className="hover:text-brand-700">
             وبلاگ
           </Link>

@@ -8,8 +8,8 @@ import { inputClass, SubmitButton } from "@/components/admin/ui";
 import type { UserRole } from "@/lib/types";
 
 const roles: { value: UserRole; label: string; hint: string }[] = [
-  { value: "client", label: "مراجع", hint: "رزرو نوبت، تقویم جلسات و دفترچه روزانه" },
-  { value: "therapist", label: "درمانگر", hint: "داشبورد مراجعان و تقویم جلسات" },
+  { value: "client", label: "مراجع", hint: "خواندن پست‌ها، انتخاب درمانگر و رزرو نوبت" },
+  { value: "therapist", label: "درمانگر", hint: "انتشار پست، دنبال کردن همکاران و مدیریت جلسات" },
 ];
 
 export function SignInForm() {
@@ -89,7 +89,12 @@ export function SignInForm() {
           </Link>
         </p>
       ) : (
-        <p className="text-center text-xs leading-6 text-muted">حساب درمانگران توسط مدیر سایت ساخته می‌شود.</p>
+        <p className="text-center text-sm text-muted">
+          هنوز عضو نیستید؟{" "}
+          <Link href="/register/therapist" className="font-bold text-brand-700 hover:underline">
+            درخواست عضویت درمانگر
+          </Link>
+        </p>
       )}
     </form>
   );

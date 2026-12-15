@@ -74,10 +74,23 @@ export type TherapistCard = {
   accent: Accent;
 };
 
-export type TherapistDetail = TherapistCard & { bio: string; schedule: WorkingHours[] };
+export type TherapistDetail = TherapistCard & {
+  bio: string;
+  schedule: WorkingHours[];
+  approaches: string[];
+  languages: string[];
+  education: string[];
+  license: string;
+};
+
+/** Where a therapist's own sign-up stands; therapists the admin adds are approved from the start. */
+export type TherapistApproval = "approved" | "pending" | "rejected";
 
 export type AdminTherapist = TherapistDetail & {
   isActive: boolean;
+  approval: TherapistApproval;
+  rejectionReason: string | null;
+  createdAt: string;
   displayOrder: number;
   loginPhone: string | null;
   hasPassword: boolean;
@@ -177,6 +190,8 @@ export type TherapistSelf = {
   photoUrl: string | null;
   sessionMinutes: number;
   isActive: boolean;
+  approval: TherapistApproval;
+  rejectionReason: string | null;
 };
 
 export type TherapistDashboard = {
@@ -206,6 +221,74 @@ export type TherapistClientDetail = {
   client: TherapistClient;
   appointments: TherapistAppointment[];
   notes: TherapistNote[];
+};
+
+// ---------- Social feed ----------
+
+export type FeedAuthor = Pick<TherapistCard, "id" | "fullName" | "slug" | "title" | "photoUrl" | "accent">;
+
+export type FeedPost = {
+  id: number;
+  text: string;
+  images: string[];
+  tags: string[];
+  createdAt: string;
+  /** «۳ ساعت پیش», worked out on the server so it matches after hydration. */
+  ago: string;
+  author: FeedAuthor;
+  likeCount: number;
+  commentCount: number;
+  liked: boolean;
+  followingAuthor: boolean;
+  mine: boolean;
+};
+
+export type FeedPage = { items: FeedPost[]; nextBefore: number | null };
+
+/** What a list of posts is filtered by. */
+export type FeedQuery = { following?: boolean; tag?: string; therapist?: string };
+
+export type FeedComment = { id: number; text: string; createdAt: string; ago: string; author: FeedAuthor; canDelete: boolean };
+
+export type FeedPostDetail = { post: FeedPost; comments: FeedComment[]; canComment: boolean };
+
+export type FeedSidebar = {
+  me: {
+    name: string;
+    /** Null for clients, like the two counts below. */
+    therapist: FeedAuthor | null;
+    followingCount: number;
+    followerCount: number | null;
+    postCount: number | null;
+    /** Only therapists who are approved and public. */
+    canPost: boolean;
+    approval: TherapistApproval | null;
+  };
+  suggestions: { therapist: FeedAuthor; specialties: string[]; followerCount: number }[];
+  topics: TagCount[];
+};
+
+export type TherapistSocial = {
+  followerCount: number;
+  followingCount: number;
+  postCount: number;
+  isFollowing: boolean;
+  isMe: boolean;
+};
+
+export type Connection = { therapist: FeedAuthor; isFollowing: boolean };
+
+/** Clients who follow a therapist are only counted, never named. */
+export type Connections = { following: Connection[]; followers: Connection[]; clientFollowerCount: number };
+
+export type AdminFeedPost = {
+  id: number;
+  text: string;
+  images: string[];
+  createdAt: string;
+  author: FeedAuthor;
+  likeCount: number;
+  comments: { id: number; text: string; createdAt: string; authorName: string }[];
 };
 
 // ---------- Video sessions ----------

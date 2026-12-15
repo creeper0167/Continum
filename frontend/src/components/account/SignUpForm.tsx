@@ -118,6 +118,12 @@ export function SignUpForm() {
           وارد شوید
         </Link>
       </p>
+      <p className="text-center text-sm text-muted">
+        درمانگر هستید؟{" "}
+        <Link href="/register/therapist" className="font-bold text-brand-700 hover:underline">
+          درخواست عضویت درمانگر
+        </Link>
+      </p>
     </form>
   );
 }

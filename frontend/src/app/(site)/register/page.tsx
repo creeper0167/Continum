@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ثبت‌نام", robots: { index: f
 
 export default function RegisterPage() {
   return (
-    <AuthCard title="ساخت حساب مراجع" subtitle="با ساخت حساب می‌توانید نوبت رزرو کنید، جلسات خود را ببینید و دفترچه روزانه داشته باشید">
+    <AuthCard title="ساخت حساب مراجع" subtitle="نوشته‌های درمانگران را بخوانید، درمانگر خود را انتخاب کنید و نوبت بگیرید. نام شما به کسی نشان داده نمی‌شود مگر درمانگری که با او نوبت می‌گیرید.">
       <Suspense>
         <SignUpForm />
       </Suspense>

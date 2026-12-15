@@ -80,10 +80,11 @@ public record SessionTranscriptDto(
     string? Error,
     IReadOnlyList<TranscriptLineDto> Lines);
 
-public record TherapistSelfDto(int Id, string FullName, string Slug, string Title, string Accent, string? PhotoUrl, int SessionMinutes, bool IsActive)
+public record TherapistSelfDto(int Id, string FullName, string Slug, string Title, string Accent, string? PhotoUrl, int SessionMinutes, bool IsActive,
+    TherapistApproval Approval, string? RejectionReason)
 {
     public static TherapistSelfDto From(Therapist t) =>
-        new(t.Id, t.FullName, t.Slug, t.Title, t.Accent, t.PhotoUrl, t.SessionMinutes, t.IsActive);
+        new(t.Id, t.FullName, t.Slug, t.Title, t.Accent, t.PhotoUrl, t.SessionMinutes, t.IsActive, t.Approval, t.RejectionReason);
 }
 
 public record TherapistDashboardDto(

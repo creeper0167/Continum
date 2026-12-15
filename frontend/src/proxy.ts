@@ -42,13 +42,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ---- Client and therapist panels ----
+  // ---- Feed, network and the client and therapist panels ----
   const session = livePayload(request.cookies.get(USER_COOKIE)?.value);
   const role = session?.role?.toLowerCase();
   const home = role === "therapist" ? "/panel/therapist" : role === "client" ? "/panel/client" : null;
 
-  if (pathname === "/login" || pathname === "/register") {
-    return home ? NextResponse.redirect(new URL(home, request.url)) : NextResponse.next();
+  // The landing page and the sign-in pages are for visitors; everyone else starts in the feed.
+  if (pathname === "/" || pathname === "/login" || pathname.startsWith("/register")) {
+    return home ? NextResponse.redirect(new URL("/feed", request.url)) : NextResponse.next();
   }
 
   if (pathname === "/panel/session-expired") return NextResponse.next();
@@ -68,5 +69,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/panel/:path*", "/session/:path*", "/login", "/register"],
+  matcher: ["/", "/feed/:path*", "/network", "/admin/:path*", "/panel/:path*", "/session/:path*", "/login", "/register/:path*"],
 };

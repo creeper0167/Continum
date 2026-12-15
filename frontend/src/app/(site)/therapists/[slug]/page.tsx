@@ -3,13 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Markdown } from "@/components/blog/Markdown";
+import { FeedList } from "@/components/feed/FeedList";
+import { FollowButton } from "@/components/feed/FollowButton";
+import { EmptyState } from "@/components/panel/ui";
 import { BookingWidget } from "@/components/therapists/BookingWidget";
-import { getUserSession } from "@/lib/user-session";
+import { ProfileTabs } from "@/components/therapists/ProfileTabs";
 import { TherapistAvatar } from "@/components/therapists/TherapistAvatar";
 import { accentOf } from "@/lib/accents";
+import { ApiError } from "@/lib/api";
+import { getFeed, getTherapistSocial } from "@/lib/feed";
 import { dayNames, faNumber, formatToman, persianWeek, sessionTypeLabels } from "@/lib/format";
 import { getAvailability, getTherapist, getTherapistSlugs } from "@/lib/therapists";
 import type { TherapistDetail } from "@/lib/types";
+import { orError } from "@/lib/user-api";
+import { getUserSession } from "@/lib/user-session";
 
 type Props = PageProps<"/therapists/[slug]">;
 
@@ -61,6 +68,16 @@ async function Profile({ params }: { params: Props["params"] }) {
     },
   ].filter(Boolean) as { label: string; value: string }[];
 
+  const about = (
+    <div className="space-y-10">
+      <section>
+        {therapist.bio ? <Markdown content={therapist.bio} /> : <p className="text-muted">{therapist.shortBio}</p>}
+      </section>
+      <Background therapist={therapist} />
+      <WeeklySchedule therapist={therapist} />
+    </div>
+  );
+
   return (
     <div className="pb-10">
       <header className={`bg-gradient-to-b ring-0 ${accent.card}`}>
@@ -93,6 +110,11 @@ async function Profile({ params }: { params: Props["params"] }) {
                 </div>
               )}
             </div>
+            <div className="flex flex-col items-center gap-4 sm:ms-auto">
+              <Suspense fallback={<div className="h-24 w-56 animate-pulse rounded-2xl bg-white/60" />}>
+                <Social therapist={therapist} />
+              </Suspense>
+            </div>
           </div>
 
           <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -107,15 +129,14 @@ async function Profile({ params }: { params: Props["params"] }) {
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-10 lg:grid-cols-[1fr_26rem]">
-        <div className="min-w-0 space-y-10">
-          <section>
-            <h2 className="mb-4 text-xl font-extrabold">درباره درمانگر</h2>
-            {therapist.bio ? <Markdown content={therapist.bio} /> : <p className="text-muted">{therapist.shortBio}</p>}
-          </section>
-          <WeeklySchedule therapist={therapist} />
+        <div className="min-w-0">
+          {/* Until the session is known, show the profile text: it is the same for everyone and cached. */}
+          <Suspense fallback={about}>
+            <PostsAndAbout therapist={therapist} about={about} />
+          </Suspense>
         </div>
 
-        <section id="booking" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
+        <section id="booking" className="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl bg-white p-6 shadow-xl shadow-brand-900/5 ring-1 ring-line">
             <h2 className="mb-6 text-xl font-extrabold">رزرو نوبت</h2>
             <Suspense fallback={<BookingSkeleton />}>
@@ -128,6 +149,100 @@ async function Profile({ params }: { params: Props["params"] }) {
   );
 }
 
+/** Post and follower counts with the follow button; read live because they depend on the viewer. */
+async function Social({ therapist }: { therapist: TherapistDetail }) {
+  const [social, session] = await Promise.all([getTherapistSocial(therapist.slug), getUserSession()]);
+  if (!social) return null;
+
+  const counts = [
+    { label: "پست", value: social.postCount },
+    { label: "دنبال‌کننده", value: social.followerCount },
+    { label: "دنبال‌شده", value: social.followingCount },
+  ];
+  const action = "px-8 py-2.5";
+
+  return (
+    <>
+      <dl className="flex gap-6 text-center">
+        {counts.map((c) => (
+          <div key={c.label} className="flex flex-col-reverse">
+            <dt className="text-xs text-muted">{c.label}</dt>
+            <dd className="text-xl font-black">{faNumber(c.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {social.isMe ? (
+        <Link href="/panel/therapist/profile" className={`rounded-full bg-white font-bold text-brand-700 ring-1 ring-line hover:ring-brand-300 ${action}`}>
+          ویرایش پروفایل
+        </Link>
+      ) : session ? (
+        <FollowButton therapistId={therapist.id} name={therapist.fullName} initial={social.isFollowing} className={action} />
+      ) : (
+        <Link
+          href={`/login?next=${encodeURIComponent(`/therapists/${therapist.slug}`)}`}
+          className={`rounded-full bg-brand-600 font-bold text-white hover:bg-brand-700 ${action}`}
+        >
+          دنبال کردن
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** Members start on the posts when there are any; visitors start on the profile and are asked to sign in for posts. */
+async function PostsAndAbout({ therapist, about }: { therapist: TherapistDetail; about: React.ReactNode }) {
+  const session = await getUserSession();
+
+  if (!session) {
+    const next = encodeURIComponent(`/therapists/${therapist.slug}`);
+    return (
+      <ProfileTabs
+        initial="about"
+        about={about}
+        posts={
+          <div className="rounded-3xl bg-white p-4 ring-1 ring-line">
+            <EmptyState icon="🔒" title={`برای خواندن پست‌های ${therapist.fullName} وارد شوید`}>
+              <Link href={`/login?next=${next}`} className="font-bold text-brand-700 hover:underline">
+                ورود
+              </Link>{" "}
+              یا{" "}
+              <Link href={`/register?next=${next}`} className="font-bold text-brand-700 hover:underline">
+                ثبت‌نام
+              </Link>
+            </EmptyState>
+          </div>
+        }
+      />
+    );
+  }
+
+  const query = { therapist: therapist.slug };
+  const page = await orError(getFeed(query));
+  return (
+    <ProfileTabs
+      initial={page instanceof ApiError || page.items.length === 0 ? "about" : "posts"}
+      about={about}
+      posts={
+        page instanceof ApiError ? (
+          <p className="rounded-2xl bg-red-50 p-6 text-red-700">{page.message}</p>
+        ) : (
+          <FeedList
+            key={`${session.role}-${session.id}`}
+            firstPage={page}
+            query={query}
+            viewerRole={session.role}
+            empty={
+              <div className="rounded-3xl bg-white p-4 ring-1 ring-line">
+                <EmptyState icon="📝" title="هنوز پستی منتشر نشده است" />
+              </div>
+            }
+          />
+        )
+      }
+    />
+  );
+}
+
 /** Availability is read live on every request. */
 async function Booking({ therapist }: { therapist: TherapistDetail }) {
   const [days, session] = await Promise.all([getAvailability(therapist.slug), getUserSession()]);
@@ -135,6 +250,58 @@ async function Booking({ therapist }: { therapist: TherapistDetail }) {
     return <p className="text-sm text-red-700">دریافت زمان‌های خالی ممکن نشد. لطفاً صفحه را دوباره بارگذاری کنید.</p>;
   }
   return <BookingWidget therapist={therapist} days={days} viewer={session} />;
+}
+
+/** Approaches, languages, education and licence; each is left out until it has been filled in. */
+function Background({ therapist }: { therapist: TherapistDetail }) {
+  const { approaches, languages, education, license } = therapist;
+
+  return (
+    <>
+      {[
+        { title: "رویکردهای درمانی", items: approaches },
+        { title: "زبان‌های جلسه", items: languages },
+      ].map(
+        ({ title, items }) =>
+          items.length > 0 && (
+            <section key={title}>
+              <h2 className="mb-4 text-xl font-extrabold">{title}</h2>
+              <ul className="flex flex-wrap gap-2">
+                {items.map((item) => (
+                  <li key={item} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
+
+      {(education.length > 0 || license) && (
+        <section>
+          <h2 className="mb-4 text-xl font-extrabold">تحصیلات و مجوزها</h2>
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white ring-1 ring-line">
+            {education.map((entry, i) => (
+              <li key={i} className="px-5 py-3 text-sm leading-7">
+                <span aria-hidden className="me-2">
+                  🎓
+                </span>
+                {entry}
+              </li>
+            ))}
+            {license && (
+              <li className="px-5 py-3 text-sm leading-7">
+                <span aria-hidden className="me-2">
+                  🪪
+                </span>
+                {license}
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }
 
 function WeeklySchedule({ therapist }: { therapist: TherapistDetail }) {

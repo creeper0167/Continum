@@ -1,5 +1,13 @@
 namespace Continum.Api.Models;
 
+/// <summary>Where a therapist's own sign-up stands. Accounts the admin creates are approved from the start.</summary>
+public enum TherapistApproval
+{
+    Approved,
+    Pending,
+    Rejected,
+}
+
 public class Therapist
 {
     public int Id { get; set; }
@@ -21,6 +29,18 @@ public class Therapist
 
     public List<string> Specialties { get; set; } = [];
 
+    /// <summary>Therapy methods, e.g. «CBT» or «EMDR».</summary>
+    public List<string> Approaches { get; set; } = [];
+
+    /// <summary>Languages the therapist holds sessions in.</summary>
+    public List<string> Languages { get; set; } = [];
+
+    /// <summary>Degrees and training, one entry each.</summary>
+    public List<string> Education { get; set; } = [];
+
+    /// <summary>Professional licence or membership. Public, so only the admin sets it.</summary>
+    public string License { get; set; } = string.Empty;
+
     public int YearsOfExperience { get; set; }
 
     /// <summary>Length of one bookable slot, including any break.</summary>
@@ -36,7 +56,13 @@ public class Therapist
     /// <summary>Card color key (teal, sky, violet, rose, amber, lime).</summary>
     public string Accent { get; set; } = "teal";
 
+    /// <summary>Public: listed, bookable and allowed to post. Only ever true for approved therapists.</summary>
     public bool IsActive { get; set; } = true;
+
+    public TherapistApproval Approval { get; set; }
+
+    /// <summary>The admin's reason for a rejection, shown to the applicant.</summary>
+    public string? RejectionReason { get; set; }
 
     public int DisplayOrder { get; set; }
 

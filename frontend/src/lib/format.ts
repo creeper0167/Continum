@@ -18,6 +18,18 @@ export function formatDate(iso: string | null | undefined, short = false): strin
   return (short ? shortDateFormatter : dateFormatter).format(date);
 }
 
+const relativeFormatter = new Intl.RelativeTimeFormat("fa-IR", { numeric: "auto" });
+
+/** «۵ دقیقه پیش», «دیروز»; the full date after a week. Server only: the result depends on the current time. */
+export function timeAgo(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(`${iso.replace(/[zZ]$/, "")}Z`).getTime()) / 60_000);
+  if (minutes < 1) return "همین حالا";
+  if (minutes < 60) return relativeFormatter.format(-minutes, "minute");
+  if (minutes < 24 * 60) return relativeFormatter.format(-Math.round(minutes / 60), "hour");
+  if (minutes < 7 * 24 * 60) return relativeFormatter.format(-Math.round(minutes / (24 * 60)), "day");
+  return formatDate(iso);
+}
+
 /** Converts Latin digits to Persian digits. */
 export function faNumber(value: number | string): string {
   return typeof value === "number"

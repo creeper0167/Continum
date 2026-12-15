@@ -4,6 +4,7 @@ import { API_URL, ApiError } from "./api";
 import { getToken } from "./session";
 import type {
   AdminAppointment,
+  AdminFeedPost,
   AdminPost,
   AdminPostListItem,
   AdminTherapist,
@@ -46,6 +47,10 @@ export function listAdminPosts(params: { page: number; q?: string; status?: stri
 
 export function getAdminPost(id: number) {
   return adminFetch<AdminPost>(`/api/admin/posts/${id}`);
+}
+
+export function listAdminFeed(page: number) {
+  return adminFetch<PagedResult<AdminFeedPost>>(`/api/admin/feed?page=${page}`);
 }
 
 export function listAdminTherapists() {

@@ -47,13 +47,7 @@ public partial class BookingService(AppDbContext db, TimeProvider clock, IOption
 
         var rangeStart = from.ToDateTime(TimeOnly.MinValue);
         var rangeEnd = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var booked = (await db.Appointments.AsNoTracking()
-                .Where(a => a.TherapistId == therapist.Id
-                            && a.Status != AppointmentStatus.Cancelled
-                            && a.StartsAt >= rangeStart && a.StartsAt < rangeEnd)
-                .Select(a => a.StartsAt)
-                .ToListAsync(ct))
-            .ToHashSet();
+        var booked = await BookedAsync(therapist.Id, rangeStart, rangeEnd, ct);
 
         var earliest = LocalNow.AddMinutes(_options.MinLeadMinutes);
         var result = new List<AvailabilityDayDto>();
@@ -61,7 +55,7 @@ public partial class BookingService(AppDbContext db, TimeProvider clock, IOption
         for (var date = from; date <= to; date = date.AddDays(1))
         {
             var slots = SlotsFor(therapist, date)
-                .Select(start => new SlotDto(start.ToString("HH:mm"), start >= earliest && !booked.Contains(start)))
+                .Select(start => new SlotDto(start.ToString("HH:mm"), start >= earliest && !Overlaps(booked, therapist, start)))
                 .ToList();
             result.Add(new AvailabilityDayDto(date.ToString("yyyy-MM-dd"), date.DayOfWeek, slots));
         }
@@ -81,9 +75,29 @@ public partial class BookingService(AppDbContext db, TimeProvider clock, IOption
         if (!SlotsFor(therapist, DateOnly.FromDateTime(startsAt)).Contains(startsAt))
             return "این زمان در برنامه کاری درمانگر نیست.";
 
-        var taken = await db.Appointments.AnyAsync(
-            a => a.TherapistId == therapist.Id && a.StartsAt == startsAt && a.Status != AppointmentStatus.Cancelled, ct);
-        return taken ? "این زمان به تازگی رزرو شده است. لطفاً زمان دیگری انتخاب کنید." : null;
+        var booked = await BookedAsync(therapist.Id, startsAt.Date, startsAt.Date.AddDays(1), ct);
+        return Overlaps(booked, therapist, startsAt) ? "این زمان به تازگی رزرو شده است. لطفاً زمان دیگری انتخاب کنید." : null;
+    }
+
+    /// <summary>Start and length of the active bookings in [from, to).</summary>
+    private async Task<List<(DateTime Start, int Minutes)>> BookedAsync(
+        int therapistId, DateTime from, DateTime to, CancellationToken ct) =>
+        (await db.Appointments.AsNoTracking()
+            .Where(a => a.TherapistId == therapistId && a.Status != AppointmentStatus.Cancelled
+                        && a.StartsAt >= from && a.StartsAt < to)
+            .Select(a => new { a.StartsAt, a.DurationMinutes })
+            .ToListAsync(ct))
+        .Select(a => (a.StartsAt, a.DurationMinutes))
+        .ToList();
+
+    /// <summary>
+    /// Compares whole sessions, not just start times: bookings made before the session length or
+    /// working hours changed no longer line up with the slots.
+    /// </summary>
+    private static bool Overlaps(List<(DateTime Start, int Minutes)> booked, Therapist therapist, DateTime start)
+    {
+        var end = start.AddMinutes(Math.Max(15, therapist.SessionMinutes));
+        return booked.Any(b => b.Start < end && start < b.Start.AddMinutes(b.Minutes));
     }
 
     private static IEnumerable<DateTime> SlotsFor(Therapist therapist, DateOnly date)

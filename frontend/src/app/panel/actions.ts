@@ -1,13 +1,14 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { API_URL, ApiError } from "@/lib/api";
 import { forwardedFor } from "@/lib/client-ip";
-import type { AppointmentStatus, ProblemDetails, UserRole, VideoJoin } from "@/lib/types";
+import { THERAPISTS_TAG } from "@/lib/therapists";
+import type { AppointmentStatus, ProblemDetails, UserRole, VideoJoin, WorkingHours } from "@/lib/types";
 import { userFetch } from "@/lib/user-api";
-import { panelHome, safeNext, setSessionCookie, USER_COOKIE } from "@/lib/user-session";
+import { safeNext, setSessionCookie, signedInHome, USER_COOKIE } from "@/lib/user-session";
 
 export type AccountFormState = {
   error?: string;
@@ -62,7 +63,7 @@ export async function signIn(_prev: AccountFormState, formData: FormData): Promi
   if (!("token" in result)) return result;
 
   await setSessionCookie(USER_COOKIE, result.token, result.expiresAt);
-  redirect(safeNext(String(formData.get("next") ?? "")) ?? panelHome[result.role]);
+  redirect(safeNext(String(formData.get("next") ?? "")) ?? signedInHome);
 }
 
 export async function signUp(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
@@ -78,7 +79,42 @@ export async function signUp(_prev: AccountFormState, formData: FormData): Promi
   if (!("token" in result)) return result;
 
   await setSessionCookie(USER_COOKIE, result.token, result.expiresAt);
-  redirect(safeNext(String(formData.get("next") ?? "")) ?? panelHome.client);
+  redirect(safeNext(String(formData.get("next") ?? "")) ?? signedInHome);
+}
+
+const applicationOf = (formData: FormData) => ({
+  fullName: String(formData.get("fullName") ?? "").trim(),
+  title: String(formData.get("title") ?? "").trim(),
+  license: String(formData.get("license") ?? "").trim(),
+});
+
+/** Therapists can sign in at once; the admin decides when they become public. */
+export async function signUpTherapist(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  const phone = String(formData.get("phone") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  if (password !== String(formData.get("confirm") ?? "")) {
+    return { error: "لطفاً خطاهای فرم را برطرف کنید.", fieldErrors: { confirm: ["تکرار رمز عبور یکسان نیست."] } };
+  }
+
+  const result = await postAccount("/api/account/register-therapist", { ...applicationOf(formData), phone, password });
+  if (!("token" in result)) return result;
+
+  await setSessionCookie(USER_COOKIE, result.token, result.expiresAt);
+  redirect("/panel/therapist");
+}
+
+/** Corrects and resends an application the admin declined. */
+export async function resendApplication(_prev: AccountFormState, formData: FormData): Promise<AccountFormState> {
+  try {
+    const session = await userFetch<Session>("/api/account/application", {
+      method: "PUT",
+      body: JSON.stringify(applicationOf(formData)),
+    });
+    await setSessionCookie(USER_COOKIE, session.token, session.expiresAt);
+  } catch (error) {
+    return fromApiError(error, "ارسال درخواست ناموفق بود.");
+  }
+  redirect("/panel/therapist");
 }
 
 export async function signOut() {
@@ -202,6 +238,34 @@ export async function addClientNote(clientId: number, _prev: AccountFormState, f
 export async function deleteClientNote(noteId: number) {
   await userFetch(`/api/therapist/notes/${noteId}`, { method: "DELETE" });
   refresh();
+}
+
+export type ProfileInput = {
+  shortBio: string;
+  bio: string;
+  photoUrl: string;
+  specialties: string[];
+  approaches: string[];
+  languages: string[];
+  education: string[];
+  yearsOfExperience: number;
+  sessionMinutes: number;
+  sessionFee: number | null;
+  offersOnline: boolean;
+  offersInPerson: boolean;
+  accent: string;
+  schedule: WorkingHours[];
+};
+
+/** Saves the therapist's own public profile and refreshes the cached public pages. */
+export async function saveTherapistProfile(_prev: AccountFormState, input: ProfileInput): Promise<AccountFormState> {
+  try {
+    await userFetch("/api/therapist/profile", { method: "PUT", body: JSON.stringify(input) });
+  } catch (error) {
+    return fromApiError(error, "ذخیره پروفایل ناموفق بود.");
+  }
+  updateTag(THERAPISTS_TAG);
+  return { message: "پروفایل ذخیره شد." };
 }
 
 // ---------- Video sessions ----------

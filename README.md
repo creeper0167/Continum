@@ -1,6 +1,6 @@
 # کانتینوم (Continum)
 
-Continum is a Persian-language (RTL) website for an AI assistant for therapists. It currently has a **blog**, **therapist cards with online booking**, **client and therapist panels** with **video sessions**, and an **admin panel**.
+Continum is a Persian-language (RTL) social network for therapists. Therapists **post, comment and follow each other** in a feed; clients sign in, read the posts and **book the therapist they choose**. It also has **client and therapist panels** with **video sessions** and transcripts, a **blog** and an **admin panel**.
 
 | Part | Stack | Folder |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Continum is a Persian-language (RTL) website for an AI assistant for therapists.
 
 ## Running locally
 
-Start the API first. It listens on `http://localhost:5080`, creates `continum.db`, and seeds an admin account and 3 sample posts:
+Start the API first. It listens on `http://localhost:5080`, creates `continum.db`, and seeds an admin account, sample therapists, a sample feed and 3 blog posts:
 
 ```bash
 cd backend/Continum.Api
@@ -25,6 +25,7 @@ npm install
 npm run dev
 ```
 
+- Feed: <http://localhost:3000/feed> (needs a sign-in; see the demo accounts below)
 - Blog: <http://localhost:3000/blog>
 - Admin: <http://localhost:3000/admin>. In development, sign in as `admin` with the password in `backend/Continum.Api/appsettings.Development.json`.
 - Video sessions need a LiveKit server. Download `livekit-server` for your OS from [LiveKit's releases](https://github.com/livekit/livekit/releases) into `tools/livekit/` (git-ignored), then run it from the repo root:
@@ -74,23 +75,36 @@ For production, put a reverse proxy with TLS (Caddy, nginx, Traefik) in front of
 
 ## Features
 
+**Feed** (`/feed`, signed-in members only)
+- The first page after sign-in for both therapists and clients, with two tabs: all therapists, and the ones you follow
+- Therapists publish text posts (up to 4 images) and comment; clients and therapists like posts. `#hashtags` (Persian included) link to a topic page
+- `/feed/[id]`: one post with its comments. Authors delete their own posts and comments
+- Each post leads to its author's profile, and clients also get a booking button on it
+
+**Following** (`/network`)
+- Therapists and clients follow therapists, from a post, a profile or the suggestions
+- Clients are never named to anyone in the feed: a therapist sees which colleagues follow them, but only a count of client followers
+
 **Public blog**
 - Post list with search, tag filters and pagination; Jalali dates and Persian digits
 - Post page rendered from Markdown (raw HTML is not rendered, so stored content can't inject scripts)
 - Posts are cached on the Next.js server (`"use cache"`, tag `posts`). Publishing or editing in the admin panel refreshes them immediately with `updateTag`.
 
 **Therapists and booking**
-- Landing page: a horizontal, snap-scrolling row of bright therapist cards (one accent color per therapist), with arrow buttons that work in RTL
+- Landing page for visitors: what the network is for therapists and for clients, and a horizontal, snap-scrolling row of therapist cards (one accent color per therapist). Signed-in members go to the feed instead
 - `/therapists`: grid of all active therapists
-- `/therapists/[slug]`: profile, weekly hours and a booking widget (pick day → time → session type → name and mobile)
+- `/therapists/[slug]`: public profile with post and follower counts, a follow button, the therapist's posts (members only), the about tab (bio, therapy approaches, session languages, education, licence, weekly hours) and a booking widget (pick day → time → session type → name and mobile)
 - Slots come from each therapist's weekly schedule and session length, in Tehran time. Booked, past and too-soon slots (2-hour lead) aren't offered.
 - Booking requires a client account. Bookings are created as **pending** and confirmed by the therapist or an admin. A unique index prevents two active bookings in the same slot, even under a race.
 - Persian or Latin digits and `+98` numbers are normalized to `09xxxxxxxxx`.
 
 **Accounts** (`/login`, `/register`)
-- Clients sign up with name, mobile number and password. Therapist logins are created by the admin in the therapist editor.
+- Clients sign up with name, mobile number and password.
+- Therapists apply at `/register/therapist` with their name, title, licence number, mobile number and password. They can sign in right away, read the feed and fill in their profile, but stay hidden and can't post, comment or take bookings until the admin approves them. A declined applicant sees the reason and can correct and resend the application; a waiting one is locked, so the admin approves exactly what they checked.
+- The admin can also add therapists, with or without a login, in the therapist editor. Those are approved from the start.
+- Mobile numbers aren't verified by SMS, and no message is sent about a decision: applicants see it when they sign in.
 - One sign-in page with a client/therapist switch. Sessions are JWTs in an httpOnly cookie (`continum_user`), separate from the admin cookie.
-- `proxy.ts` sends each role to its own panel. The API checks the role on every call, and a therapist's token stops working as soon as the admin changes or removes their login phone.
+- `proxy.ts` opens the feed after sign-in and keeps each role in its own panel. The API checks the role on every call, and a therapist's token stops working as soon as the admin changes or removes their login phone.
 
 **Client panel** (`/panel/client`)
 - Home: next session, upcoming bookings, recent journal entries and a mood chart
@@ -100,6 +114,7 @@ For production, put a reverse proxy with TLS (Caddy, nginx, Traefik) in front of
 **Therapist panel** (`/panel/therapist`)
 - Dashboard: today's sessions, requests waiting for confirmation (confirm/cancel), the next sessions and counters
 - Session calendar: Jalali month view with confirm/cancel per session
+- My profile: therapists edit their own photo, card color, bios, specialties, approaches, languages, education, fee, session types and length, and weekly hours. Name, title, licence, address, visibility and login stay with the admin.
 - Clients: everyone who has booked with them, with held sessions and next/last session; a client file with the session history and private notes the client never sees
 
 **Video sessions** (`/session/[id]`)
@@ -120,8 +135,10 @@ For production, put a reverse proxy with TLS (Caddy, nginx, Traefik) in front of
 
 **Admin panel** (`/admin`)
 - Login with a JWT kept in an httpOnly cookie; the browser never sees the token
-- Post table: filter (all / published / draft), search, publish/unpublish, delete
+- Feed moderation: every post with its comments, and delete for both
+- Blog post table: filter (all / published / draft), search, publish/unpublish, delete
 - Editor: Markdown toolbar, live preview, cover image and inline image upload, tags, custom slug (Persian slugs supported), excerpt (generated if left empty), author
+- Therapist applications: approve, or decline with a reason; the sidebar shows how many are waiting
 - Therapists: profile, specialties, fee, session length, online/in-person, card color with live card preview, weekly schedule editor, active toggle, display order, and panel login (mobile number and password)
 - Appointments: upcoming/past and status filters, confirm or cancel (cancelling frees the slot)
 
@@ -148,7 +165,15 @@ Browser ──► Next.js (3000) ──server-side fetch──► .NET API (5080
 | POST | `/api/admin/uploads` (JPG/PNG/WebP/GIF, 5 MB max) | admin |
 | GET | `/api/therapists`, `/api/therapists/{slug}`, `/api/therapists/slugs` | public |
 | GET | `/api/therapists/{slug}/availability?from=&days=` | public |
-| POST | `/api/account/register`, `/api/account/login` (rate-limited with admin login) | public |
+| GET | `/api/therapists/{slug}/social` (post and follow counts) | public |
+| GET | `/api/feed?following=&therapist=&tag=&before=&take=`, `/api/feed/{id}`, `/api/feed/sidebar` | client, therapist |
+| POST | `/api/feed` · DELETE `/api/feed/{id}` (own posts) | therapist |
+| PUT/DELETE | `/api/feed/{id}/like` | client, therapist |
+| POST | `/api/feed/{id}/comments` · DELETE `/api/feed/comments/{id}` (own comments) | therapist |
+| GET | `/api/follows` · PUT/DELETE `/api/follows/{therapistId}` | client, therapist |
+| GET | `/api/admin/feed?page=` · DELETE `/api/admin/feed/{id}`, `/api/admin/feed/comments/{id}` | admin |
+| POST | `/api/account/register`, `/api/account/register-therapist`, `/api/account/login` (rate-limited with admin login) | public |
+| PUT | `/api/account/application` (resend a declined application) | therapist |
 | GET | `/api/account/me` · PUT `/api/account/password` | client, therapist |
 | PUT | `/api/account/profile` | client |
 | POST | `/api/appointments` (rate-limited: 10 per 10 minutes per IP) | client |
@@ -157,6 +182,7 @@ Browser ──► Next.js (3000) ──server-side fetch──► .NET API (5080
 | GET/POST | `/api/client/journal` · GET/PUT/DELETE `/api/client/journal/{id}` | client |
 | GET | `/api/therapist/dashboard`, `/api/therapist/appointments?from=&to=` | therapist |
 | PATCH | `/api/therapist/appointments/{id}/status` | therapist |
+| GET/PUT | `/api/therapist/profile` · POST `/api/therapist/profile/photo` | therapist |
 | GET | `/api/therapist/clients?q=`, `/api/therapist/clients/{id}` | therapist |
 | POST | `/api/therapist/clients/{id}/notes` · DELETE `/api/therapist/notes/{id}` | therapist |
 | GET | `/api/sessions/{appointmentId}` (time window and status) | client, therapist of that session |
@@ -167,6 +193,7 @@ Browser ──► Next.js (3000) ──server-side fetch──► .NET API (5080
 | POST | `/api/internal/recordings`, `/api/internal/recordings/{appointmentId}/complete` | recorder (`X-Recorder-Key`) |
 | GET/POST | `/api/admin/therapists` | admin |
 | GET/PUT/DELETE | `/api/admin/therapists/{id}` (delete is refused once a therapist has bookings; deactivate instead) | admin |
+| POST | `/api/admin/therapists/{id}/approve`, `/api/admin/therapists/{id}/reject` (with a reason) | admin |
 | GET | `/api/admin/appointments?scope=upcoming\|past&status=&therapistId=` | admin |
 | PATCH | `/api/admin/appointments/{id}/status` | admin |
 
@@ -185,7 +212,7 @@ The OpenAPI document is served at `/openapi/v1.json` in development.
 | `Booking:MinLeadMinutes` / `Booking:MaxDaysAhead` | Earliest bookable slot (default 120 minutes ahead) and booking window (default 30 days) |
 | `Video:ServerUrl` | LiveKit URL the browser connects to (`wss://…` in production) |
 | `Video:ApiKey` / `Video:ApiSecret` | LiveKit API key and secret; must match the LiveKit server (or LiveKit Cloud project) |
-| `Seed:SampleData` | Seed sample posts, therapists and demo accounts (default: on in Development only) |
+| `Seed:SampleData` | Seed sample blog posts, therapists, feed posts and demo accounts (default: on in Development only) |
 | `ForwardedHeaders:KnownNetworks` | CIDR networks whose `X-Forwarded-For` is trusted (the frontend's network when it isn't on the same machine) |
 | `Video:JoinEarlyMinutes` / `Video:LateGraceMinutes` / `Video:ShowButtonMinutes` | Session window (defaults 10, 30 and 60 minutes) |
 | `Transcription:Enabled` | Record and transcribe sessions of consenting clients |

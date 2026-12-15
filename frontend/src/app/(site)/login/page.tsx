@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ورود", robots: { index: false } 
 
 export default function LoginPage() {
   return (
-    <AuthCard title="ورود به حساب کاربری" subtitle="مراجعان و درمانگران از اینجا وارد پنل خود می‌شوند">
+    <AuthCard title="ورود به حساب کاربری" subtitle="نوشته‌های درمانگران را بخوانید، دنبالشان کنید و جلسه‌هایتان را مدیریت کنید">
       <Suspense>
         <SignInForm />
       </Suspense>

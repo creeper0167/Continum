@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { deleteTherapist } from "@/app/admin/actions";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
+import { TherapistApplication } from "@/components/admin/TherapistApplication";
 import { TherapistAvatar } from "@/components/therapists/TherapistAvatar";
 import { listAdminTherapists } from "@/lib/admin-api";
 import { ApiError } from "@/lib/api";
@@ -13,6 +14,9 @@ export const metadata: Metadata = { title: "درمانگران" };
 const notices: Record<string, { tone: "ok" | "error"; text: string }> = {
   saved: { tone: "ok", text: "اطلاعات درمانگر ذخیره شد." },
   deleted: { tone: "ok", text: "درمانگر حذف شد." },
+  approved: { tone: "ok", text: "درمانگر تأیید شد و پروفایلش اکنون عمومی است." },
+  rejected: { tone: "ok", text: "درخواست رد شد. درمانگر دلیل را می‌بیند و می‌تواند دوباره درخواست بدهد." },
+  "already-decided": { tone: "error", text: "این درخواست قبلاً بررسی یا حذف شده است." },
   "has-appointments": { tone: "error", text: "این درمانگر نوبت ثبت‌شده دارد. به جای حذف، او را غیرفعال کنید." },
 };
 
@@ -41,7 +45,7 @@ export default function AdminTherapistsPage({ searchParams }: PageProps<"/admin/
 
 async function TherapistTable({ searchParams }: { searchParams: PageProps<"/admin/therapists">["searchParams"] }) {
   const sp = await searchParams;
-  const key = sp.saved ? "saved" : sp.deleted ? "deleted" : typeof sp.error === "string" ? sp.error : undefined;
+  const key = ["saved", "deleted", "approved", "rejected"].find((k) => sp[k]) ?? (typeof sp.error === "string" ? sp.error : undefined);
   const notice = key ? notices[key] : undefined;
 
   const result = await listAdminTherapists().catch((error: unknown) => {
@@ -49,6 +53,9 @@ async function TherapistTable({ searchParams }: { searchParams: PageProps<"/admi
     throw error;
   });
   if (result instanceof ApiError) return <p className="rounded-2xl bg-red-50 p-6 text-red-700">{result.message}</p>;
+
+  const applications = result.filter((t) => t.approval === "pending");
+  const therapists = result.filter((t) => t.approval !== "pending");
 
   return (
     <>
@@ -63,8 +70,19 @@ async function TherapistTable({ searchParams }: { searchParams: PageProps<"/admi
         </p>
       )}
 
+      {applications.length > 0 && (
+        <section className="mb-6 overflow-hidden rounded-2xl bg-white ring-1 ring-amber-200">
+          <h2 className="bg-amber-50 px-5 py-3 font-bold text-amber-900">درخواست‌های عضویت ({faNumber(applications.length)})</h2>
+          <ul className="divide-y divide-line">
+            {applications.map((t) => (
+              <TherapistApplication key={t.id} therapist={t} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
-        {result.length === 0 ? (
+        {therapists.length === 0 ? (
           <div className="p-12 text-center text-muted">
             هنوز درمانگری ثبت نشده است.{" "}
             <Link href="/admin/therapists/new" className="font-bold text-brand-700">
@@ -73,7 +91,7 @@ async function TherapistTable({ searchParams }: { searchParams: PageProps<"/admi
           </div>
         ) : (
           <ul className="divide-y divide-line">
-            {result.map((t) => (
+            {therapists.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                 <TherapistAvatar name={t.fullName} photoUrl={t.photoUrl} accent={t.accent} className="size-12 text-base" />
                 <div className="min-w-0 flex-1">
@@ -93,7 +111,7 @@ async function TherapistTable({ searchParams }: { searchParams: PageProps<"/admi
                     t.isActive ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {t.isActive ? "فعال" : "غیرفعال"}
+                  {t.isActive ? "فعال" : t.approval === "rejected" ? "رد شده" : "غیرفعال"}
                 </span>
                 <div className="flex items-center gap-1 text-sm">
                   {t.isActive && (

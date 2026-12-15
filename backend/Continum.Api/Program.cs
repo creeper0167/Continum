@@ -38,6 +38,7 @@ builder.Services.AddSingleton<IPasswordHasher<AdminUser>, PasswordHasher<AdminUs
 builder.Services.AddSingleton<IPasswordHasher<Therapist>, PasswordHasher<Therapist>>();
 builder.Services.AddSingleton<IPasswordHasher<Client>, PasswordHasher<Client>>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<ImageUploads>();
 builder.Services.AddSingleton<LiveKitTokens>();
 // Session transcripts: recorder service -> audio chunks -> self-hosted Whisper -> timed dialogue.
 builder.Services.AddHttpClient<WhisperClient>(c => c.Timeout = TimeSpan.FromMinutes(30));

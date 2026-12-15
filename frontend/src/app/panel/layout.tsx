@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 
 const navByRole: Record<"client" | "therapist", NavItem[]> = {
   client: [
+    { href: "/feed", label: "فید درمانگران", icon: "🌐", external: true },
     { href: "/panel/client", label: "خانه", icon: "🏠" },
     { href: "/panel/client/calendar", label: "تقویم جلسات", icon: "📅" },
     { href: "/panel/client/journal", label: "دفترچه روزانه", icon: "📓" },
@@ -21,9 +22,11 @@ const navByRole: Record<"client" | "therapist", NavItem[]> = {
     { href: "/panel/settings", label: "تنظیمات حساب", icon: "⚙️" },
   ],
   therapist: [
+    { href: "/feed", label: "فید درمانگران", icon: "🌐", external: true },
     { href: "/panel/therapist", label: "داشبورد", icon: "📊" },
     { href: "/panel/therapist/calendar", label: "تقویم جلسات", icon: "📅" },
     { href: "/panel/therapist/clients", label: "مراجعان من", icon: "👥" },
+    { href: "/panel/therapist/profile", label: "پروفایل من", icon: "🪪" },
     { href: "/panel/settings", label: "تنظیمات حساب", icon: "⚙️" },
   ],
 };
