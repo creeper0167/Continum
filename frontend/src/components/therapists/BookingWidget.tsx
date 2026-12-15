@@ -78,7 +78,7 @@ export function BookingWidget({ therapist, days, viewer }: Props) {
       <input type="hidden" name="sessionType" value={sessionType} />
 
       {/* Step 1: day */}
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-3 text-sm font-bold">۱. انتخاب روز</legend>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
           {openDays.map((d) => {

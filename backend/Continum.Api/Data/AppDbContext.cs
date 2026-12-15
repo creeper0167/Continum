@@ -27,6 +27,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<TranscriptSegment> TranscriptSegments => Set<TranscriptSegment>();
 
+    public DbSet<FeedPost> FeedPosts => Set<FeedPost>();
+
+    public DbSet<FeedLike> FeedLikes => Set<FeedLike>();
+
+    public DbSet<FeedComment> FeedComments => Set<FeedComment>();
+
+    public DbSet<TherapistFollow> TherapistFollows => Set<TherapistFollow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Post>(post =>
@@ -48,6 +56,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             therapist.Property(t => t.ShortBio).HasMaxLength(300);
             therapist.Property(t => t.PhotoUrl).HasMaxLength(500);
             therapist.Property(t => t.Accent).HasMaxLength(20);
+            therapist.Property(t => t.License).HasMaxLength(200);
+            therapist.Property(t => t.RejectionReason).HasMaxLength(500);
             therapist.HasIndex(t => t.Slug).IsUnique();
             therapist.HasIndex(t => new { t.IsActive, t.DisplayOrder });
             therapist.OwnsMany(t => t.Schedule, schedule => schedule.ToJson());
@@ -143,6 +153,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             segment.Property(s => s.Role).HasMaxLength(20);
             segment.Property(s => s.Text).HasMaxLength(4000);
             segment.HasIndex(s => new { s.AppointmentId, s.StartsAt });
+        });
+
+        modelBuilder.Entity<FeedPost>(post =>
+        {
+            post.Property(p => p.Text).HasMaxLength(3000);
+            post.HasOne(p => p.Therapist).WithMany().HasForeignKey(p => p.TherapistId).OnDelete(DeleteBehavior.Cascade);
+            post.HasMany(p => p.Likes).WithOne().HasForeignKey(l => l.FeedPostId).OnDelete(DeleteBehavior.Cascade);
+            post.HasMany(p => p.Comments).WithOne().HasForeignKey(c => c.FeedPostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FeedLike>(like =>
+        {
+            like.ToTable(t => t.HasCheckConstraint("CK_FeedLikes_OneOwner", "(\"TherapistId\" IS NULL) <> (\"ClientId\" IS NULL)"));
+            like.HasOne<Therapist>().WithMany().HasForeignKey(l => l.TherapistId).OnDelete(DeleteBehavior.Cascade);
+            like.HasOne<Client>().WithMany().HasForeignKey(l => l.ClientId).OnDelete(DeleteBehavior.Cascade);
+            like.HasIndex(l => new { l.FeedPostId, l.TherapistId }).IsUnique().HasFilter("\"TherapistId\" IS NOT NULL");
+            like.HasIndex(l => new { l.FeedPostId, l.ClientId }).IsUnique().HasFilter("\"ClientId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<FeedComment>(comment =>
+        {
+            comment.Property(c => c.Text).HasMaxLength(1000);
+            comment.HasOne(c => c.Therapist).WithMany().HasForeignKey(c => c.TherapistId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TherapistFollow>(follow =>
+        {
+            follow.ToTable(t => t.HasCheckConstraint("CK_TherapistFollows_OneFollower",
+                "(\"FollowerTherapistId\" IS NULL) <> (\"FollowerClientId\" IS NULL)"));
+            follow.HasOne(f => f.Therapist).WithMany().HasForeignKey(f => f.TherapistId).OnDelete(DeleteBehavior.Cascade);
+            follow.HasOne(f => f.FollowerTherapist).WithMany().HasForeignKey(f => f.FollowerTherapistId).OnDelete(DeleteBehavior.Cascade);
+            follow.HasOne<Client>().WithMany().HasForeignKey(f => f.FollowerClientId).OnDelete(DeleteBehavior.Cascade);
+            follow.HasIndex(f => new { f.TherapistId, f.FollowerTherapistId }).IsUnique().HasFilter("\"FollowerTherapistId\" IS NOT NULL");
+            follow.HasIndex(f => new { f.TherapistId, f.FollowerClientId }).IsUnique().HasFilter("\"FollowerClientId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<AdminUser>(user =>

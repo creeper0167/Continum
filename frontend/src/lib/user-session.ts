@@ -12,6 +12,9 @@ export const panelHome: Record<UserRole, string> = {
   therapist: "/panel/therapist",
 };
 
+/** Where both roles land after signing in. */
+export const signedInHome = "/feed";
+
 export async function getUserToken(): Promise<string | undefined> {
   return (await cookies()).get(USER_COOKIE)?.value;
 }

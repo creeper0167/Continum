@@ -3,12 +3,9 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { saveTherapist, type FormState } from "@/app/admin/actions";
+import { AccentPicker, BackgroundFields, PhotoField, ScheduleEditor, splitLines } from "@/components/therapists/ProfileFields";
 import { TherapistCard } from "@/components/therapists/TherapistCard";
-import { accents } from "@/lib/accents";
-import { dayNames, persianWeek } from "@/lib/format";
-import type { Accent, AdminTherapist, DayOfWeek, WorkingHours } from "@/lib/types";
-import { uploadImage } from "@/lib/upload-client";
-import { TagInput } from "./TagInput";
+import type { Accent, AdminTherapist, WorkingHours } from "@/lib/types";
 import { FieldError, inputClass, SubmitButton } from "./ui";
 
 const card = "space-y-4 rounded-2xl bg-white p-5 ring-1 ring-line";
@@ -24,6 +21,10 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
   const [bio, setBio] = useState(therapist?.bio ?? "");
   const [photoUrl, setPhotoUrl] = useState(therapist?.photoUrl ?? "");
   const [specialties, setSpecialties] = useState<string[]>(therapist?.specialties ?? []);
+  const [approaches, setApproaches] = useState<string[]>(therapist?.approaches ?? []);
+  const [languages, setLanguages] = useState<string[]>(therapist?.languages ?? []);
+  const [education, setEducation] = useState((therapist?.education ?? []).join("\n"));
+  const [license, setLicense] = useState(therapist?.license ?? "");
   const [years, setYears] = useState(String(therapist?.yearsOfExperience ?? 0));
   const [sessionMinutes, setSessionMinutes] = useState(String(therapist?.sessionMinutes ?? 60));
   const [sessionFee, setSessionFee] = useState(therapist?.sessionFee ? String(therapist.sessionFee) : "");
@@ -35,19 +36,6 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
   const [schedule, setSchedule] = useState<WorkingHours[]>(therapist?.schedule ?? []);
   const [loginPhone, setLoginPhone] = useState(therapist?.loginPhone ?? "");
   const [newPassword, setNewPassword] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const addRange = (day: DayOfWeek) => {
-    const last = schedule.filter((h) => h.day === day).at(-1);
-    const start = last ? last.end : "09:00";
-    const hour = Math.min(23, Number(start.slice(0, 2)) + 4);
-    setSchedule([...schedule, { day, start, end: `${String(hour).padStart(2, "0")}:00` }]);
-  };
-
-  const updateRange = (index: number, patch: Partial<WorkingHours>) =>
-    setSchedule(schedule.map((h, i) => (i === index ? { ...h, ...patch } : h)));
-
   const fee = Number(sessionFee.replace(/[^\d]/g, ""));
 
   return (
@@ -55,6 +43,9 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
       <input type="hidden" name="id" value={therapist?.id ?? ""} />
       <input type="hidden" name="photoUrl" value={photoUrl} />
       <input type="hidden" name="specialties" value={JSON.stringify(specialties)} />
+      <input type="hidden" name="approaches" value={JSON.stringify(approaches)} />
+      <input type="hidden" name="languages" value={JSON.stringify(languages)} />
+      <input type="hidden" name="education" value={JSON.stringify(splitLines(education))} />
       <input type="hidden" name="schedule" value={JSON.stringify(schedule)} />
       <input type="hidden" name="accent" value={accent} />
 
@@ -113,10 +104,31 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
             />
           </label>
 
-          <div className="space-y-1.5">
-            <span className="text-sm">حوزه‌های تخصصی</span>
-            <TagInput value={specialties} onChange={setSpecialties} placeholder="مثلاً اضطراب، Enter" />
-          </div>
+          <BackgroundFields
+            specialties={specialties}
+            onSpecialties={setSpecialties}
+            approaches={approaches}
+            onApproaches={setApproaches}
+            languages={languages}
+            onLanguages={setLanguages}
+            education={education}
+            onEducation={setEducation}
+          />
+
+          <label className="block space-y-1.5">
+            <span className="text-sm">
+              پروانه یا عضویت حرفه‌ای <span className="text-muted">(فقط مدیر سایت می‌تواند ویرایش کند)</span>
+            </span>
+            <input
+              name="license"
+              value={license}
+              onChange={(e) => setLicense(e.target.value)}
+              maxLength={200}
+              placeholder="مثلاً پروانه سازمان نظام روان‌شناسی، شماره ۱۲۳۴۵"
+              className={inputClass}
+            />
+            <FieldError messages={errors.license} />
+          </label>
         </section>
 
         <section className={card}>
@@ -169,55 +181,7 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
               زمان‌های قابل رزرو از این بازه‌ها و مدت هر نوبت ساخته می‌شوند. ساعت‌ها به وقت تهران است.
             </p>
           </div>
-          <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
-            {persianWeek.map((day) => {
-              const ranges = schedule.map((h, index) => ({ h, index })).filter(({ h }) => h.day === day);
-              return (
-                <li key={day} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <span className="w-20 text-sm font-medium">{dayNames[day]}</span>
-                  <div className="flex flex-1 flex-wrap gap-2">
-                    {ranges.length === 0 && <span className="py-1.5 text-sm text-muted/60">تعطیل</span>}
-                    {ranges.map(({ h, index }) => (
-                      <span key={index} className="flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-sm" dir="ltr">
-                        <input
-                          type="time"
-                          value={h.start}
-                          step={900}
-                          onChange={(e) => updateRange(index, { start: e.target.value })}
-                          className="rounded-lg bg-white px-2 py-1 ring-1 ring-line"
-                          aria-label={`شروع ${dayNames[day]}`}
-                        />
-                        <span className="text-muted">–</span>
-                        <input
-                          type="time"
-                          value={h.end}
-                          step={900}
-                          onChange={(e) => updateRange(index, { end: e.target.value })}
-                          className="rounded-lg bg-white px-2 py-1 ring-1 ring-line"
-                          aria-label={`پایان ${dayNames[day]}`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setSchedule(schedule.filter((_, i) => i !== index))}
-                          aria-label="حذف بازه"
-                          className="grid size-6 place-items-center rounded-full text-muted hover:bg-red-50 hover:text-red-600"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addRange(day)}
-                    className="rounded-lg px-3 py-1.5 text-sm text-brand-700 hover:bg-brand-50"
-                  >
-                    + بازه
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <ScheduleEditor value={schedule} onChange={setSchedule} />
           <FieldError messages={errors.schedule} />
         </section>
       </div>
@@ -225,6 +189,11 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
       <aside className="space-y-5">
         <section className={card}>
           <Check name="isActive" label="نمایش در سایت (فعال)" checked={isActive} onChange={setIsActive} />
+          {therapist && therapist.approval !== "approved" && (
+            <p className="text-xs leading-6 text-amber-800">
+              {therapist.approval === "pending" ? "این درمانگر منتظر تأیید است." : "درخواست این درمانگر رد شده است."} با فعال کردن نمایش، تأیید می‌شود.
+            </p>
+          )}
           <label className="block space-y-1.5">
             <span className="text-sm">ترتیب نمایش</span>
             <input name="displayOrder" type="number" value={displayOrder} onChange={(e) => setDisplayOrder(e.target.value)} className={inputClass} />
@@ -303,62 +272,12 @@ export function TherapistEditor({ therapist }: { therapist?: AdminTherapist }) {
             />
           </div>
 
-          <div className="space-y-2">
-            <span className="text-sm">رنگ کارت</span>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(accents) as Accent[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  title={accents[key].label}
-                  aria-label={accents[key].label}
-                  aria-pressed={accent === key}
-                  onClick={() => setAccent(key)}
-                  className={`size-8 rounded-full ring-offset-2 transition ${accents[key].swatch} ${
-                    accent === key ? "ring-2 ring-ink" : "hover:scale-110"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          <AccentPicker value={accent} onChange={setAccent} />
         </section>
 
         <section className={card}>
           <h2 className="text-sm font-bold">تصویر</h2>
-          {photoUrl ? (
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoUrl} alt="" className="size-16 rounded-full object-cover" />
-              <button type="button" onClick={() => setPhotoUrl("")} className="text-sm text-red-600 hover:underline">
-                حذف تصویر
-              </button>
-            </div>
-          ) : (
-            <label className="block cursor-pointer rounded-xl border-2 border-dashed border-line p-4 text-center text-sm text-muted transition hover:border-brand-300 hover:text-brand-700">
-              {uploading ? "در حال آپلود…" : "انتخاب تصویر (اختیاری)"}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                disabled={uploading}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setUploading(true);
-                  setUploadError(null);
-                  try {
-                    setPhotoUrl(await uploadImage(file));
-                  } catch (error) {
-                    setUploadError(error instanceof Error ? error.message : "آپلود ناموفق بود.");
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              />
-            </label>
-          )}
-          {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
-          <p className="text-xs text-muted">بدون تصویر، حروف اول نام روی رنگ کارت نمایش داده می‌شود.</p>
+          <PhotoField value={photoUrl} onChange={setPhotoUrl} />
         </section>
 
         <section className={card}>

@@ -14,8 +14,6 @@ namespace Continum.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminTherapistsController(AppDbContext db, TimeProvider clock, IPasswordHasher<Therapist> hasher) : ControllerBase
 {
-    public static readonly string[] Accents = ["teal", "sky", "violet", "rose", "amber", "lime"];
-
     [HttpGet]
     public async Task<IReadOnlyList<AdminTherapistDto>> List(CancellationToken ct) =>
         (await db.Therapists.AsNoTracking().OrderBy(t => t.DisplayOrder).ThenBy(t => t.Id).ToListAsync(ct))
@@ -56,6 +54,37 @@ public class AdminTherapistsController(AppDbContext db, TimeProvider clock, IPas
         return AdminTherapistDto.From(therapist);
     }
 
+    /// <summary>Accepts a waiting application: the therapist becomes public and can post.</summary>
+    [HttpPost("{id:int}/approve")]
+    public Task<IActionResult> Approve(int id, CancellationToken ct) =>
+        DecideAsync(id, t =>
+        {
+            t.Approval = TherapistApproval.Approved;
+            t.IsActive = true;
+        }, ct);
+
+    /// <summary>Declines a waiting application. The applicant sees the reason and can correct and resend it.</summary>
+    [HttpPost("{id:int}/reject")]
+    public Task<IActionResult> Reject(int id, RejectTherapistRequest request, CancellationToken ct) =>
+        DecideAsync(id, t =>
+        {
+            t.Approval = TherapistApproval.Rejected;
+            t.RejectionReason = request.Reason.Trim();
+        }, ct);
+
+    private async Task<IActionResult> DecideAsync(int id, Action<Therapist> decide, CancellationToken ct)
+    {
+        var therapist = await db.Therapists.SingleOrDefaultAsync(t => t.Id == id, ct);
+        if (therapist is null) return NotFoundProblem();
+        if (therapist.Approval != TherapistApproval.Pending)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "این درخواست قبلاً بررسی شده است.");
+
+        decide(therapist);
+        therapist.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
@@ -78,8 +107,8 @@ public class AdminTherapistsController(AppDbContext db, TimeProvider clock, IPas
         if (await db.Therapists.AnyAsync(t => t.Slug == slug && t.Id != therapist.Id, ct))
             return FieldError(nameof(request.Slug), "این نامک برای درمانگر دیگری استفاده شده است.");
 
-        if (!request.OffersOnline && !request.OffersInPerson)
-            return FieldError(nameof(request.OffersOnline), "حداقل یک نوع جلسه (آنلاین یا حضوری) را انتخاب کنید.");
+        var profileError = TherapistProfile.Validate(request, out var schedule);
+        if (profileError is not null) return FieldError(profileError.Value.Field, profileError.Value.Message);
 
         string? loginPhone = null;
         if (!string.IsNullOrWhiteSpace(request.LoginPhone))
@@ -93,30 +122,19 @@ public class AdminTherapistsController(AppDbContext db, TimeProvider clock, IPas
                 return FieldError(nameof(request.NewPassword), "برای فعال کردن ورود، یک رمز عبور تعیین کنید.");
         }
 
-        var schedule = new List<WorkingHours>();
-        foreach (var item in request.Schedule ?? [])
-        {
-            if (!TimeOnly.TryParse(item.Start, out var start) || !TimeOnly.TryParse(item.End, out var end) || end <= start)
-                return FieldError(nameof(request.Schedule), "ساعت‌های کاری معتبر نیستند؛ ساعت پایان باید بعد از شروع باشد.");
-            schedule.Add(new WorkingHours { Day = item.Day, Start = start, End = end });
-        }
-
         therapist.FullName = fullName;
         therapist.Slug = slug;
         therapist.Title = request.Title.Trim();
-        therapist.ShortBio = request.ShortBio?.Trim() ?? string.Empty;
-        therapist.Bio = request.Bio?.Trim() ?? string.Empty;
-        therapist.PhotoUrl = string.IsNullOrWhiteSpace(request.PhotoUrl) ? null : request.PhotoUrl.Trim();
-        therapist.Specialties = TextHelpers.NormalizeTags(request.Specialties);
-        therapist.YearsOfExperience = request.YearsOfExperience;
-        therapist.SessionMinutes = request.SessionMinutes;
-        therapist.SessionFee = request.SessionFee is > 0 ? request.SessionFee : null;
-        therapist.OffersOnline = request.OffersOnline;
-        therapist.OffersInPerson = request.OffersInPerson;
-        therapist.Accent = Accents.Contains(request.Accent) ? request.Accent! : "teal";
+        TherapistProfile.Apply(therapist, request, schedule);
+        therapist.License = request.License?.Trim() ?? string.Empty;
         therapist.IsActive = request.IsActive;
+        if (request.IsActive)
+        {
+            // Making someone public in the editor is an approval too.
+            therapist.Approval = TherapistApproval.Approved;
+            therapist.RejectionReason = null;
+        }
         therapist.DisplayOrder = request.DisplayOrder;
-        therapist.Schedule = schedule;
         therapist.LoginPhone = loginPhone;
         if (loginPhone is null)
             therapist.PasswordHash = null;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ApprovalNotice } from "@/components/panel/ApprovalNotice";
 import { TherapistSessionRow } from "@/components/panel/TherapistSessionRow";
 import { Alert, EmptyState, PageTitle, PanelSkeleton, StatCard, panelCard } from "@/components/panel/ui";
 import { TherapistAvatar } from "@/components/therapists/TherapistAvatar";
@@ -48,21 +49,21 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/panel/the
         title={`سلام، ${profile.fullName}`}
         subtitle={`امروز ${formatDay(today)}`}
         action={
-          <Link
-            href={`/therapists/${profile.slug}`}
-            target="_blank"
-            className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm ring-1 ring-line transition hover:ring-brand-300"
-          >
-            <TherapistAvatar name={profile.fullName} photoUrl={profile.photoUrl} accent={profile.accent} className="size-7 text-xs" />
-            صفحه عمومی من ↗
-          </Link>
+          profile.isActive && (
+            <Link
+              href={`/therapists/${profile.slug}`}
+              target="_blank"
+              className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm ring-1 ring-line transition hover:ring-brand-300"
+            >
+              <TherapistAvatar name={profile.fullName} photoUrl={profile.photoUrl} accent={profile.accent} className="size-7 text-xs" />
+              صفحه عمومی من ↗
+            </Link>
+          )
         }
       />
 
       {error === "slot-taken" && <Alert>این زمان اکنون نوبت دیگری دارد و نمی‌توان این نوبت را دوباره فعال کرد.</Alert>}
-      {!profile.isActive && (
-        <Alert>صفحه شما فعلاً در سایت نمایش داده نمی‌شود و نوبت جدید دریافت نمی‌کنید. برای فعال‌سازی با مدیر سایت تماس بگیرید.</Alert>
-      )}
+      {!profile.isActive && <ApprovalNotice approval={profile.approval} reason={profile.rejectionReason} />}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="جلسات امروز" value={faNumber(data.todayCount)} />

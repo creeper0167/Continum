@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminFetch, getAdminPost } from "@/lib/admin-api";
@@ -125,6 +125,26 @@ function normalizeKeys(errors?: Record<string, string[]>) {
   );
 }
 
+// ---------- Feed moderation ----------
+
+export async function removeFeedPost(id: number) {
+  await removeFromFeed(`/api/admin/feed/${id}`);
+}
+
+export async function removeFeedComment(id: number) {
+  await removeFromFeed(`/api/admin/feed/comments/${id}`);
+}
+
+/** Already gone (the author deleted it first) counts as done. */
+async function removeFromFeed(path: string) {
+  try {
+    await adminFetch(path, { method: "DELETE" });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+  }
+  refresh();
+}
+
 // ---------- Therapists ----------
 
 export async function saveTherapist(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -146,6 +166,10 @@ export async function saveTherapist(_prev: FormState, formData: FormData): Promi
     bio: String(formData.get("bio") ?? ""),
     photoUrl: String(formData.get("photoUrl") ?? ""),
     specialties: parse<string[]>("specialties", []),
+    approaches: parse<string[]>("approaches", []),
+    languages: parse<string[]>("languages", []),
+    education: parse<string[]>("education", []),
+    license: String(formData.get("license") ?? ""),
     yearsOfExperience: Number(formData.get("yearsOfExperience")) || 0,
     sessionMinutes: Number(formData.get("sessionMinutes")) || 60,
     sessionFee: fee > 0 ? fee : null,
@@ -176,6 +200,33 @@ export async function saveTherapist(_prev: FormState, formData: FormData): Promi
 
   updateTag(THERAPISTS_TAG);
   redirect("/admin/therapists?saved=1");
+}
+
+export async function approveTherapist(id: number) {
+  try {
+    await adminFetch(`/api/admin/therapists/${id}/approve`, { method: "POST" });
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 409 || error.status === 404)) redirect("/admin/therapists?error=already-decided");
+    throw error;
+  }
+  updateTag(THERAPISTS_TAG);
+  redirect("/admin/therapists?approved=1");
+}
+
+export async function rejectTherapist(id: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    await adminFetch(`/api/admin/therapists/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason: String(formData.get("reason") ?? "").trim() }),
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 409 || error.status === 404) redirect("/admin/therapists?error=already-decided");
+    return { error: Object.values(error.fieldErrors ?? {}).flat()[0] ?? error.message };
+  }
+  // The count in the sidebar is part of the layout, which a redirect alone would leave as it was.
+  refresh();
+  redirect("/admin/therapists?rejected=1");
 }
 
 export async function deleteTherapist(id: number) {

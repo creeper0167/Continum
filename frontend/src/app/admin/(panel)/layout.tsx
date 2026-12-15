@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/admin/actions";
 import { Logo } from "@/components/site/Logo";
+import { listAdminTherapists } from "@/lib/admin-api";
+import { ApiError } from "@/lib/api";
+import { faNumber } from "@/lib/format";
 import { getAdminSession } from "@/lib/session";
 import { site } from "@/lib/site";
 
@@ -12,8 +15,9 @@ export const metadata: Metadata = {
 };
 
 const links = [
-  { href: "/admin", label: "نوشته‌ها" },
+  { href: "/admin", label: "نوشته‌های وبلاگ" },
   { href: "/admin/posts/new", label: "نوشته جدید" },
+  { href: "/admin/feed", label: "پست‌های فید" },
   { href: "/admin/appointments", label: "نوبت‌ها" },
   { href: "/admin/therapists", label: "درمانگران" },
 ];
@@ -34,6 +38,11 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
               className="whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium text-muted transition hover:bg-brand-50 hover:text-brand-700"
             >
               {link.label}
+              {link.href === "/admin/therapists" && (
+                <Suspense>
+                  <WaitingCount />
+                </Suspense>
+              )}
             </Link>
           ))}
           <Link
@@ -60,6 +69,22 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <main className="flex-1 p-4 sm:p-8">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Therapists waiting for approval; nothing else tells the admin about them. */
+async function WaitingCount() {
+  const therapists = await listAdminTherapists().catch((error: unknown) => {
+    if (error instanceof ApiError) return [];
+    throw error;
+  });
+  const waiting = therapists.filter((t) => t.approval === "pending").length;
+  if (waiting === 0) return null;
+  return (
+    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+      {faNumber(waiting)}
+      <span className="sr-only"> درخواست عضویت</span>
+    </span>
   );
 }
 

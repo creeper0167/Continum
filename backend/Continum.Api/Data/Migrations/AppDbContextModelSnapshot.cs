@@ -145,6 +145,105 @@ namespace Continum.Api.Data.Migrations
                     b.ToTable("Clients");
                 });
 
+            modelBuilder.Entity("Continum.Api.Models.FeedComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FeedPostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedPostId");
+
+                    b.HasIndex("TherapistId");
+
+                    b.ToTable("FeedComments");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.FeedLike", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FeedPostId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("TherapistId");
+
+                    b.HasIndex("FeedPostId", "ClientId")
+                        .IsUnique()
+                        .HasFilter("\"ClientId\" IS NOT NULL");
+
+                    b.HasIndex("FeedPostId", "TherapistId")
+                        .IsUnique()
+                        .HasFilter("\"TherapistId\" IS NOT NULL");
+
+                    b.ToTable("FeedLikes", t =>
+                        {
+                            t.HasCheckConstraint("CK_FeedLikes_OneOwner", "(\"TherapistId\" IS NULL) <> (\"ClientId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.FeedPost", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Images")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TherapistId");
+
+                    b.ToTable("FeedPosts");
+                });
+
             modelBuilder.Entity("Continum.Api.Models.JournalEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -354,6 +453,13 @@ namespace Continum.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.PrimitiveCollection<string>("Approaches")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Approval")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Bio")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -364,6 +470,10 @@ namespace Continum.Api.Data.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("INTEGER");
 
+                    b.PrimitiveCollection<string>("Education")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -371,6 +481,15 @@ namespace Continum.Api.Data.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("Languages")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("License")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("LoginPhone")
                         .HasMaxLength(20)
@@ -386,6 +505,10 @@ namespace Continum.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
@@ -432,6 +555,44 @@ namespace Continum.Api.Data.Migrations
                     b.HasIndex("IsActive", "DisplayOrder");
 
                     b.ToTable("Therapists");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.TherapistFollow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FollowerClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FollowerTherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TherapistId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FollowerClientId");
+
+                    b.HasIndex("FollowerTherapistId");
+
+                    b.HasIndex("TherapistId", "FollowerClientId")
+                        .IsUnique()
+                        .HasFilter("\"FollowerClientId\" IS NOT NULL");
+
+                    b.HasIndex("TherapistId", "FollowerTherapistId")
+                        .IsUnique()
+                        .HasFilter("\"FollowerTherapistId\" IS NOT NULL");
+
+                    b.ToTable("TherapistFollows", t =>
+                        {
+                            t.HasCheckConstraint("CK_TherapistFollows_OneFollower", "(\"FollowerTherapistId\" IS NULL) <> (\"FollowerClientId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Continum.Api.Models.TherapistNote", b =>
@@ -513,6 +674,53 @@ namespace Continum.Api.Data.Migrations
                     b.Navigation("Therapist");
                 });
 
+            modelBuilder.Entity("Continum.Api.Models.FeedComment", b =>
+                {
+                    b.HasOne("Continum.Api.Models.FeedPost", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("FeedPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Continum.Api.Models.Therapist", "Therapist")
+                        .WithMany()
+                        .HasForeignKey("TherapistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Therapist");
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.FeedLike", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Continum.Api.Models.FeedPost", null)
+                        .WithMany("Likes")
+                        .HasForeignKey("FeedPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Continum.Api.Models.Therapist", null)
+                        .WithMany()
+                        .HasForeignKey("TherapistId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.FeedPost", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Therapist", "Therapist")
+                        .WithMany()
+                        .HasForeignKey("TherapistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Therapist");
+                });
+
             modelBuilder.Entity("Continum.Api.Models.JournalEntry", b =>
                 {
                     b.HasOne("Continum.Api.Models.Client", "Client")
@@ -581,6 +789,29 @@ namespace Continum.Api.Data.Migrations
                     b.Navigation("Schedule");
                 });
 
+            modelBuilder.Entity("Continum.Api.Models.TherapistFollow", b =>
+                {
+                    b.HasOne("Continum.Api.Models.Client", null)
+                        .WithMany()
+                        .HasForeignKey("FollowerClientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Continum.Api.Models.Therapist", "FollowerTherapist")
+                        .WithMany()
+                        .HasForeignKey("FollowerTherapistId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Continum.Api.Models.Therapist", "Therapist")
+                        .WithMany()
+                        .HasForeignKey("TherapistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FollowerTherapist");
+
+                    b.Navigation("Therapist");
+                });
+
             modelBuilder.Entity("Continum.Api.Models.TherapistNote", b =>
                 {
                     b.HasOne("Continum.Api.Models.Client", "Client")
@@ -605,6 +836,13 @@ namespace Continum.Api.Data.Migrations
                         .HasForeignKey("AppointmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Continum.Api.Models.FeedPost", b =>
+                {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Likes");
                 });
 
             modelBuilder.Entity("Continum.Api.Models.SessionTranscript", b =>

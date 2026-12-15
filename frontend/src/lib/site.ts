@@ -1,12 +1,18 @@
 export const site = {
   name: "کانتینوم",
-  tagline: "دستیار هوشمند درمانگران",
+  tagline: "شبکه اجتماعی درمانگران",
   description:
-    "کانتینوم دستیار هوش مصنوعی برای روان‌درمانگران است؛ کارهای تکراری را ساده می‌کند تا زمان بیشتری برای مراجعان بماند.",
+    "کانتینوم جایی است که درمانگران تجربه و دانش خود را به اشتراک می‌گذارند و مراجعان با خواندن نوشته‌هایشان، درمانگر مناسب خود را پیدا می‌کنند.",
 };
 
-export const nav = [
-  { href: "/", label: "خانه" },
+export const visitorNav = [
   { href: "/therapists", label: "درمانگران" },
   { href: "/blog", label: "وبلاگ" },
-] as const;
+];
+
+export const memberNav = [
+  { href: "/feed", label: "فید" },
+  { href: "/therapists", label: "درمانگران" },
+  { href: "/network", label: "شبکه من" },
+  { href: "/blog", label: "وبلاگ" },
+];

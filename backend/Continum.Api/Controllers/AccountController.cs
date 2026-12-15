@@ -62,6 +62,82 @@ public class AccountController(
             new AccountSessionDto(token, expiresAt, AccountRole.Client, client.FullName));
     }
 
+    /// <summary>
+    /// A therapist applies for an account. They can sign in right away, but stay hidden and can't post
+    /// until the admin approves them.
+    /// </summary>
+    [HttpPost("register-therapist")]
+    [EnableRateLimiting("login")]
+    public async Task<ActionResult<AccountSessionDto>> RegisterTherapist(RegisterTherapistRequest request, CancellationToken ct)
+    {
+        var phone = BookingService.NormalizeMobile(request.Phone);
+        if (phone is null)
+            return FieldError(nameof(request.Phone), "شماره موبایل معتبر نیست (مثال: ۰۹۱۲۳۴۵۶۷۸۹).");
+        if (await db.Therapists.AnyAsync(t => t.LoginPhone == phone, ct))
+            return FieldError(nameof(request.Phone), PhoneTaken);
+
+        var therapist = new Therapist
+        {
+            FullName = request.FullName,
+            Slug = string.Empty,
+            LoginPhone = phone,
+            CreatedAt = clock.GetUtcNow().UtcDateTime,
+            // After everyone the admin has already put in order.
+            DisplayOrder = (await db.Therapists.MaxAsync(t => (int?)t.DisplayOrder, ct) ?? 0) + 1,
+        };
+        therapist.PasswordHash = therapistHasher.HashPassword(therapist, request.Password);
+
+        var error = await ApplyApplicationAsync(therapist, request, ct);
+        if (error is not null) return error;
+        db.Therapists.Add(therapist);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Someone took the phone number or the profile address between the check and the save.
+            return await db.Therapists.AnyAsync(t => t.LoginPhone == phone, ct)
+                ? FieldError(nameof(request.Phone), PhoneTaken)
+                : Problem(statusCode: StatusCodes.Status409Conflict, title: "ثبت‌نام انجام نشد. لطفاً دوباره تلاش کنید.");
+        }
+
+        var (token, expiresAt) = tokens.CreateToken(therapist);
+        return StatusCode(StatusCodes.Status201Created,
+            new AccountSessionDto(token, expiresAt, AccountRole.Therapist, therapist.FullName));
+    }
+
+    /// <summary>
+    /// Corrects and resends a rejected application. A pending one can't be changed, so the admin always
+    /// approves exactly what they checked.
+    /// </summary>
+    [HttpPut("application")]
+    [Authorize(Roles = Roles.Therapist)]
+    public async Task<ActionResult<AccountSessionDto>> Reapply(TherapistApplicationRequest request, CancellationToken ct)
+    {
+        var therapist = await db.FindCurrentTherapistAsync(User, ct);
+        if (therapist is null) return Problem401(SessionInvalid);
+        if (therapist.Approval != TherapistApproval.Rejected)
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "درخواست شما رد نشده است و نیازی به ارسال دوباره ندارد.");
+
+        var error = await ApplyApplicationAsync(therapist, request, ct);
+        if (error is not null) return error;
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "ارسال انجام نشد. لطفاً دوباره تلاش کنید.");
+        }
+
+        // A fresh token so a corrected name shows in the panel too.
+        var (token, expiresAt) = tokens.CreateToken(therapist);
+        return new AccountSessionDto(token, expiresAt, AccountRole.Therapist, therapist.FullName);
+    }
+
     [HttpPost("login")]
     [EnableRateLimiting("login")]
     public async Task<ActionResult<AccountSessionDto>> Login(AccountLoginRequest request, CancellationToken ct)
@@ -179,6 +255,29 @@ public class AccountController(
 
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>Fills in the checked details and puts the therapist in the admin's queue.</summary>
+    private async Task<ActionResult?> ApplyApplicationAsync(Therapist therapist, TherapistApplicationRequest request, CancellationToken ct)
+    {
+        var fullName = TextHelpers.NormalizePersian(request.FullName.Trim());
+        var slug = TextHelpers.Slugify(fullName);
+        if (slug.Length == 0) return FieldError(nameof(request.FullName), "نام خود را با حروف بنویسید.");
+
+        // Two therapists can share a name; the second one gets «-2» in their address.
+        var taken = await db.Therapists.Where(t => t.Id != therapist.Id && t.Slug.StartsWith(slug)).Select(t => t.Slug).ToListAsync(ct);
+        var free = slug;
+        for (var n = 2; taken.Contains(free); n++) free = $"{slug}-{n}";
+
+        therapist.FullName = fullName;
+        therapist.Slug = free;
+        therapist.Title = TextHelpers.NormalizePersian(request.Title.Trim());
+        therapist.License = request.License.Trim();
+        therapist.IsActive = false;
+        therapist.Approval = TherapistApproval.Pending;
+        therapist.RejectionReason = null;
+        therapist.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        return null;
     }
 
     private ObjectResult Problem401(string title) =>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ConsentForm, PasswordForm, ProfileForm } from "@/components/panel/SettingsForms";
 import { PageTitle, PanelSkeleton, panelCard } from "@/components/panel/ui";
@@ -49,7 +50,11 @@ async function Settings() {
         </>
       ) : (
         <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-7 text-sky-800">
-          نام و مشخصات صفحه عمومی شما توسط مدیر سایت ویرایش می‌شود.
+          صفحه عمومی خود را از{" "}
+          <Link href="/panel/therapist/profile" className="font-bold underline">
+            پروفایل من
+          </Link>{" "}
+          ویرایش کنید. نام و عنوان تخصصی را مدیر سایت تغییر می‌دهد.
         </p>
       )}
       <PasswordForm />

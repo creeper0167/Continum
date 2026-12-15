@@ -36,6 +36,32 @@ public class RegisterRequest
     public bool TranscriptionConsent { get; set; }
 }
 
+/// <summary>What the admin checks before a therapist becomes visible.</summary>
+public class TherapistApplicationRequest
+{
+    [Required(ErrorMessage = "نام خود را وارد کنید.")]
+    [StringLength(100, MinimumLength = 3, ErrorMessage = "نام باید بین ۳ تا ۱۰۰ کاراکتر باشد.")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "عنوان تخصصی را وارد کنید.")]
+    [StringLength(100, ErrorMessage = "عنوان تخصصی حداکثر ۱۰۰ کاراکتر است.")]
+    public string Title { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "شماره پروانه یا عضویت حرفه‌ای را وارد کنید.")]
+    [StringLength(200, ErrorMessage = "شماره پروانه حداکثر ۲۰۰ کاراکتر است.")]
+    public string License { get; set; } = string.Empty;
+}
+
+public class RegisterTherapistRequest : TherapistApplicationRequest
+{
+    [Required(ErrorMessage = "شماره موبایل را وارد کنید.")]
+    public string Phone { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "رمز عبور را وارد کنید.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "رمز عبور باید حداقل ۸ کاراکتر باشد.")]
+    public string Password { get; set; } = string.Empty;
+}
+
 public class ConsentRequest
 {
     public bool TranscriptionConsent { get; set; }

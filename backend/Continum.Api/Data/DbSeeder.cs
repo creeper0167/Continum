@@ -53,6 +53,12 @@ public static class DbSeeder
             logger.LogInformation("Seeded sample therapists.");
         }
 
+        if (seedSamplePosts && !await db.FeedPosts.AnyAsync())
+        {
+            await SampleFeed.SeedAsync(db);
+            logger.LogInformation("Seeded sample feed posts.");
+        }
+
         var demo = scope.ServiceProvider.GetRequiredService<IOptions<DemoAccountsOptions>>().Value;
         if (seedSamplePosts && !string.IsNullOrWhiteSpace(demo.Password))
         {
@@ -202,35 +208,55 @@ public static class DbSeeder
             UpdatedAt = now,
         };
 
-        yield return Build("دکتر سارا محمدی", "روان‌شناس بالینی",
+        static Therapist WithDetails(Therapist t, string[] approaches, string[] languages, params string[] education)
+        {
+            t.Approaches = [.. approaches];
+            t.Languages = [.. languages];
+            t.Education = [.. education];
+            return t;
+        }
+
+        yield return WithDetails(Build("دکتر سارا محمدی", "روان‌شناس بالینی",
             "متخصص درمان اضطراب و افسردگی با رویکرد شناختی‌رفتاری.",
             ["اضطراب", "افسردگی", "CBT"], 12, 900_000, true, true, "teal",
-            (DayOfWeek.Saturday, 9, 13), (DayOfWeek.Monday, 14, 19), (DayOfWeek.Wednesday, 9, 13));
+            (DayOfWeek.Saturday, 9, 13), (DayOfWeek.Monday, 14, 19), (DayOfWeek.Wednesday, 9, 13)),
+            ["درمان شناختی‌رفتاری (CBT)", "ذهن‌آگاهی"], ["فارسی", "انگلیسی"],
+            "دکتری روان‌شناسی بالینی", "کارشناسی ارشد روان‌شناسی بالینی");
 
-        yield return Build("دکتر علی رضایی", "روان‌پزشک",
+        yield return WithDetails(Build("دکتر علی رضایی", "روان‌پزشک",
             "ارزیابی و درمان اختلالات خلقی، اختلال دوقطبی و بی‌خوابی.",
             ["اختلالات خلقی", "بی‌خوابی"], 15, 1_200_000, true, false, "sky",
-            (DayOfWeek.Sunday, 16, 20), (DayOfWeek.Tuesday, 16, 20));
+            (DayOfWeek.Sunday, 16, 20), (DayOfWeek.Tuesday, 16, 20)),
+            ["دارودرمانی", "روان‌آموزی"], ["فارسی"],
+            "تخصص روان‌پزشکی", "دکتری پزشکی عمومی");
 
-        yield return Build("مریم احمدی", "مشاور خانواده و زوج",
+        yield return WithDetails(Build("مریم احمدی", "مشاور خانواده و زوج",
             "همراهی زوج‌ها و خانواده‌ها برای گفت‌وگوی سالم‌تر و حل تعارض.",
             ["زوج‌درمانی", "خانواده", "تعارض"], 9, 750_000, true, true, "rose",
-            (DayOfWeek.Saturday, 15, 20), (DayOfWeek.Sunday, 10, 14), (DayOfWeek.Tuesday, 10, 14));
+            (DayOfWeek.Saturday, 15, 20), (DayOfWeek.Sunday, 10, 14), (DayOfWeek.Tuesday, 10, 14)),
+            ["زوج‌درمانی هیجان‌مدار (EFT)", "خانواده‌درمانی سیستمی"], ["فارسی", "ترکی"],
+            "کارشناسی ارشد مشاوره خانواده");
 
-        yield return Build("دکتر نیما کریمی", "روان‌شناس کودک و نوجوان",
+        yield return WithDetails(Build("دکتر نیما کریمی", "روان‌شناس کودک و نوجوان",
             "کار با کودکان و نوجوانان در زمینه بیش‌فعالی، اضطراب و مشکلات تحصیلی.",
             ["کودک", "نوجوان", "ADHD"], 8, 800_000, false, true, "amber",
-            (DayOfWeek.Monday, 9, 13), (DayOfWeek.Wednesday, 15, 19));
+            (DayOfWeek.Monday, 9, 13), (DayOfWeek.Wednesday, 15, 19)),
+            ["بازی‌درمانی", "آموزش والدین"], ["فارسی", "کردی"],
+            "دکتری روان‌شناسی کودک و نوجوان");
 
-        yield return Build("لیلا حسینی", "درمانگر تروما",
+        yield return WithDetails(Build("لیلا حسینی", "درمانگر تروما",
             "درمان آسیب‌های روانی ناشی از تروما با رویکرد EMDR و ذهن‌آگاهی.",
             ["تروما", "EMDR", "ذهن‌آگاهی"], 11, 1_000_000, true, false, "violet",
-            (DayOfWeek.Saturday, 10, 14), (DayOfWeek.Sunday, 17, 21), (DayOfWeek.Wednesday, 17, 21));
+            (DayOfWeek.Saturday, 10, 14), (DayOfWeek.Sunday, 17, 21), (DayOfWeek.Wednesday, 17, 21)),
+            ["EMDR", "ذهن‌آگاهی"], ["فارسی", "انگلیسی"],
+            "کارشناسی ارشد روان‌شناسی بالینی", "دوره تخصصی درمان تروما");
 
-        yield return Build("حمید نوری", "مشاور سلامت روان",
+        yield return WithDetails(Build("حمید نوری", "مشاور سلامت روان",
             "مشاوره در زمینه مدیریت استرس، فرسودگی شغلی و مهارت‌های زندگی.",
             ["استرس", "فرسودگی شغلی"], 6, 600_000, true, true, "lime",
-            (DayOfWeek.Sunday, 9, 13), (DayOfWeek.Monday, 17, 21), (DayOfWeek.Thursday, 9, 12));
+            (DayOfWeek.Sunday, 9, 13), (DayOfWeek.Monday, 17, 21), (DayOfWeek.Thursday, 9, 12)),
+            ["درمان پذیرش و تعهد (ACT)"], ["فارسی"],
+            "کارشناسی ارشد مشاوره");
     }
 
     private static IEnumerable<Post> SamplePosts()

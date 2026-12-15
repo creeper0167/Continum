@@ -4,6 +4,7 @@ import { API_URL, ApiError } from "./api";
 import { getUserToken } from "./user-session";
 import type {
   AccountProfile,
+  AdminTherapist,
   ClientAppointment,
   JournalEntry,
   PagedResult,
@@ -70,6 +71,9 @@ export function getJournal(params: { page: number; q?: string; pageSize?: number
 export const getJournalEntry = (id: number) => userFetch<JournalEntry>(`/api/client/journal/${id}`);
 
 // ---------- Therapist ----------
+
+/** The therapist's own profile, with every editable field. */
+export const getTherapistProfile = () => userFetch<AdminTherapist>("/api/therapist/profile");
 
 export const getTherapistDashboard = () => userFetch<TherapistDashboard>("/api/therapist/dashboard");
 
